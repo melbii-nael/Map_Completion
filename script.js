@@ -144,6 +144,36 @@ const rocks = [
   { x: 606, y: 368, r: 6 }
 ];
 
+// Stone ruin walls (solid rectangular obstacles)
+const walls = [
+  { x: 185, y: 248, width: 64, height: 14 }, // Short mossy wall south of Stone Arch
+  { x: 562, y: 194, width: 14, height: 52 }  // Low ruin wall near Sunlit Shrine
+];
+
+// Wooden bridge area (lets the player walk safely across the river)
+const bridgeArea = {
+  x: 376,
+  y: 248,
+  width: 58,
+  height: 32
+};
+
+// Points along the river centerline used for simple water collision
+const riverPoints = [
+  { x: 418, y: 0 },
+  { x: 412, y: 40 },
+  { x: 418, y: 80 },
+  { x: 416, y: 128 },
+  { x: 416, y: 170 },
+  { x: 404, y: 210 },
+  { x: 405, y: 264 },
+  { x: 414, y: 310 },
+  { x: 408, y: 355 },
+  { x: 400, y: 400 },
+  { x: 400, y: 445 },
+  { x: 398, y: 480 }
+];
+
 // Small wildflowers and grass tufts to bring the meadows to life
 const flowers = [
   { x: 155, y: 342, color: "#fff5b8" },
@@ -379,29 +409,24 @@ function updateGame() {
     player.walkCycle = 0;
   }
 
-  player.x += player.vx;
-  player.y += player.vy;
-
-  // Prevent the player from moving outside the inner map border (10px frame)
+  // Move horizontally first, then vertically so the player slides smoothly along obstacles
   const borderPadding = 10;
   const minX = borderPadding + player.size;
   const maxX = canvas.width - borderPadding - player.size;
   const minY = borderPadding + player.size + 6;
   const maxY = canvas.height - borderPadding - player.size;
 
-  if (player.x < minX) {
-    player.x = minX;
-    player.vx = 0;
-  } else if (player.x > maxX) {
-    player.x = maxX;
+  const nextX = Math.max(minX, Math.min(maxX, player.x + player.vx));
+  if (!collidesWithObstacle(nextX, player.y)) {
+    player.x = nextX;
+  } else {
     player.vx = 0;
   }
 
-  if (player.y < minY) {
-    player.y = minY;
-    player.vy = 0;
-  } else if (player.y > maxY) {
-    player.y = maxY;
+  const nextY = Math.max(minY, Math.min(maxY, player.y + player.vy));
+  if (!collidesWithObstacle(player.x, nextY)) {
+    player.y = nextY;
+  } else {
     player.vy = 0;
   }
 
@@ -435,6 +460,115 @@ function updateGame() {
     startBtn.disabled = false;
     stopLoops();
     updateInfoBar();
+  }
+}
+
+// ------------------------------------------------------------
+// 6b. Simple collision detection helpers
+// ------------------------------------------------------------
+
+// Check if a circle (the player) overlaps a rectangle (walls or bridge)
+function circleHitsRect(cx, cy, radius, rect) {
+  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy < radius * radius;
+}
+
+// Check if the player's position is in the river or alpine lake (unless on the bridge)
+function isPointInWater(x, y, radius) {
+  // Allow walking safely across the wooden bridge
+  if (
+    x >= bridgeArea.x &&
+    x <= bridgeArea.x + bridgeArea.width &&
+    y >= bridgeArea.y - 4 &&
+    y <= bridgeArea.y + bridgeArea.height + 4
+  ) {
+    return false;
+  }
+
+  // Check the alpine lake ellipse (center 416, 128; radii 55, 28)
+  const lakeDx = (x - 416) / (55 + radius * 0.5);
+  const lakeDy = (y - 128) / (28 + radius * 0.5);
+  if (lakeDx * lakeDx + lakeDy * lakeDy < 1) {
+    return true;
+  }
+
+  // Check distance to the river centerline points
+  const riverHalfWidth = 17 + radius * 0.45;
+  for (let i = 0; i < riverPoints.length; i++) {
+    const p = riverPoints[i];
+    if (Math.hypot(x - p.x, y - p.y) < riverHalfWidth) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Returns true if moving the player to (x, y) would hit a tree, rock, wall, or water
+function collidesWithObstacle(x, y) {
+  const hitRadius = player.size * 0.7;
+
+  // 1. Pine trees (collide with trunk area)
+  for (let i = 0; i < pineTrees.length; i++) {
+    const t = pineTrees[i];
+    if (Math.hypot(x - t.x, y - (t.y + t.size * 0.25)) < hitRadius + 8) {
+      return true;
+    }
+  }
+
+  // 2. Oak trees (collide with trunk area)
+  for (let i = 0; i < oakTrees.length; i++) {
+    const t = oakTrees[i];
+    if (Math.hypot(x - t.x, y - (t.y + t.size * 0.3)) < hitRadius + 9) {
+      return true;
+    }
+  }
+
+  // 3. Rocks and boulders
+  for (let i = 0; i < rocks.length; i++) {
+    const rock = rocks[i];
+    if (Math.hypot(x - rock.x, y - rock.y) < hitRadius + rock.r * 0.85) {
+      return true;
+    }
+  }
+
+  // 4. Stone ruin walls
+  for (let i = 0; i < walls.length; i++) {
+    if (circleHitsRect(x, y, hitRadius, walls[i])) {
+      return true;
+    }
+  }
+
+  // 5. River and lake water
+  if (isPointInWater(x, y, hitRadius)) {
+    return true;
+  }
+
+  return false;
+}
+
+// Draw solid stone ruin walls
+function drawWalls() {
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+
+    // Shadow
+    ctx.fillStyle = "rgba(40, 36, 28, 0.24)";
+    ctx.fillRect(w.x + 3, w.y + 4, w.width, w.height);
+
+    // Wall body
+    ctx.fillStyle = "#8c8578";
+    ctx.strokeStyle = "#4f4a41";
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(w.x, w.y, w.width, w.height);
+    ctx.strokeRect(w.x, w.y, w.width, w.height);
+
+    // Top stone highlight edge
+    ctx.fillStyle = "#b5aea0";
+    ctx.fillRect(w.x + 2, w.y + 2, w.width - 4, 4);
   }
 }
 
@@ -1168,6 +1302,7 @@ function drawScene() {
   drawBridge(405, 264, 58, 28);
   drawMountains();
   drawRocks();
+  drawWalls();
   drawForests();
   drawLandmarks();
   drawRelics();
