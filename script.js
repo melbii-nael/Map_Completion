@@ -37,7 +37,11 @@ const player = {
   x: 112,           // Starting horizontal position
   y: 372,           // Starting vertical position
   size: 16,         // Character base size (used for drawing and collision)
-  speed: 3.4,       // Movement speed in pixels per frame
+  speed: 3.6,       // Top movement speed in pixels per frame
+  vx: 0,            // Current horizontal velocity (for smooth movement)
+  vy: 0,            // Current vertical velocity (for smooth movement)
+  accel: 0.45,      // How quickly the player accelerates toward top speed
+  friction: 0.80,   // How quickly the player slows down when keys are released
   facing: 1,        // 1 = facing right, -1 = facing left
   walkCycle: 0      // Small counter used to animate stepping feet
 };
@@ -154,6 +158,8 @@ const grassTufts = [
 function resetGameData() {
   player.x = 112;
   player.y = 372;
+  player.vx = 0;
+  player.vy = 0;
   player.facing = 1;
   player.walkCycle = 0;
   elapsedSeconds = 0;
@@ -259,50 +265,84 @@ function updateGame() {
     return;
   }
 
-  // Check Arrow keys and WASD keys to move the explorer
-  let moveX = 0;
-  let moveY = 0;
+  // Check Arrow keys and WASD keys (case-insensitive) to build input direction
+  let inputX = 0;
+  let inputY = 0;
 
-  if (keysPressed["ArrowUp"] || keysPressed["w"] || keysPressed["W"]) {
-    moveY -= 1;
+  if (keysPressed["arrowup"] || keysPressed["w"]) {
+    inputY -= 1;
   }
-  if (keysPressed["ArrowDown"] || keysPressed["s"] || keysPressed["S"]) {
-    moveY += 1;
+  if (keysPressed["arrowdown"] || keysPressed["s"]) {
+    inputY += 1;
   }
-  if (keysPressed["ArrowLeft"] || keysPressed["a"] || keysPressed["A"]) {
-    moveX -= 1;
+  if (keysPressed["arrowleft"] || keysPressed["a"]) {
+    inputX -= 1;
   }
-  if (keysPressed["ArrowRight"] || keysPressed["d"] || keysPressed["D"]) {
-    moveX += 1;
+  if (keysPressed["arrowright"] || keysPressed["d"]) {
+    inputX += 1;
   }
 
-  // Normalize diagonal movement so moving diagonally isn't faster
-  if (moveX !== 0 && moveY !== 0) {
+  // Normalize diagonal input so moving diagonally isn't faster
+  if (inputX !== 0 && inputY !== 0) {
     const diagonalScale = Math.SQRT1_2;
-    moveX *= diagonalScale;
-    moveY *= diagonalScale;
+    inputX *= diagonalScale;
+    inputY *= diagonalScale;
+  }
+
+  // Smooth velocity: accelerate while holding a key, glide to a stop on release
+  if (inputX !== 0 || inputY !== 0) {
+    const targetVx = inputX * player.speed;
+    const targetVy = inputY * player.speed;
+    player.vx += (targetVx - player.vx) * player.accel;
+    player.vy += (targetVy - player.vy) * player.accel;
+  } else {
+    player.vx *= player.friction;
+    player.vy *= player.friction;
+
+    // Snap tiny leftover velocity to zero so the player stops cleanly
+    if (Math.abs(player.vx) < 0.05) player.vx = 0;
+    if (Math.abs(player.vy) < 0.05) player.vy = 0;
   }
 
   // Update which way the character is facing and animate footsteps
-  if (moveX < 0) {
+  if (player.vx < -0.1) {
     player.facing = -1;
-  } else if (moveX > 0) {
+  } else if (player.vx > 0.1) {
     player.facing = 1;
   }
 
-  if (moveX !== 0 || moveY !== 0) {
-    player.walkCycle += 0.25;
+  const moveSpeed = Math.hypot(player.vx, player.vy);
+  if (moveSpeed > 0.2) {
+    player.walkCycle += 0.08 * moveSpeed;
   } else {
     player.walkCycle = 0;
   }
 
-  player.x += moveX * player.speed;
-  player.y += moveY * player.speed;
+  player.x += player.vx;
+  player.y += player.vy;
 
-  // Keep the explorer inside the visible borders of the map
-  const margin = player.size + 12;
-  player.x = Math.max(margin, Math.min(canvas.width - margin, player.x));
-  player.y = Math.max(margin, Math.min(canvas.height - margin, player.y));
+  // Prevent the player from moving outside the inner map border (10px frame)
+  const borderPadding = 10;
+  const minX = borderPadding + player.size;
+  const maxX = canvas.width - borderPadding - player.size;
+  const minY = borderPadding + player.size + 6;
+  const maxY = canvas.height - borderPadding - player.size;
+
+  if (player.x < minX) {
+    player.x = minX;
+    player.vx = 0;
+  } else if (player.x > maxX) {
+    player.x = maxX;
+    player.vx = 0;
+  }
+
+  if (player.y < minY) {
+    player.y = minY;
+    player.vy = 0;
+  } else if (player.y > maxY) {
+    player.y = maxY;
+    player.vy = 0;
+  }
 
   // Check if the explorer reached any uncollected relic
   for (let i = 0; i < relics.length; i++) {
@@ -1027,19 +1067,28 @@ startBtn.addEventListener("click", startGame);
 restartBtn.addEventListener("click", restartGame);
 
 window.addEventListener("keydown", function (event) {
+  const key = event.key.toLowerCase();
+
   // Prevent arrow keys from scrolling the page while playing
   if (
     isRunning &&
-    ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
+    ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)
   ) {
     event.preventDefault();
   }
 
-  keysPressed[event.key] = true;
+  keysPressed[key] = true;
 });
 
 window.addEventListener("keyup", function (event) {
-  keysPressed[event.key] = false;
+  keysPressed[event.key.toLowerCase()] = false;
+});
+
+// Clear held keys if the browser tab loses focus so movement never gets stuck
+window.addEventListener("blur", function () {
+  for (const key in keysPressed) {
+    delete keysPressed[key];
+  }
 });
 
 // ------------------------------------------------------------
