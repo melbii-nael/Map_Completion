@@ -32,6 +32,8 @@ const timeItem = document.getElementById("timeItem");
 const timeText = document.getElementById("timeText");
 
 const startBtn = document.getElementById("startBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const resumeBtn = document.getElementById("resumeBtn");
 const restartBtn = document.getElementById("restartBtn");
 
 // ------------------------------------------------------------
@@ -55,6 +57,7 @@ const fogCtx = fogCanvas.getContext("2d");
 
 let currentLevelIndex = 0;
 let isRunning = false;
+let isPaused = false;
 let isComplete = false;
 let isLost = false;
 let timeRemaining = null;     // Seconds left in Level 2 & 3 (null in Level 1)
@@ -396,7 +399,10 @@ function loadLevel(index) {
   currentLevelIndex = index;
   stopLoops();
   isRunning = false;
+  isPaused = false;
   startBtn.disabled = false;
+  pauseBtn.disabled = true;
+  resumeBtn.disabled = true;
 
   const level = getLevel();
   levelSubtitle.textContent = level.subtitle;
@@ -571,6 +577,8 @@ function updateInfoBar() {
     statusText.textContent = "Complete!";
   } else if (isLost) {
     statusText.textContent = "Time's Up!";
+  } else if (isPaused) {
+    statusText.textContent = "Paused";
   } else if (isRunning) {
     statusText.textContent = "Exploring";
   } else {
@@ -591,8 +599,32 @@ function stopLoops() {
 }
 
 // ------------------------------------------------------------
-// 5. Button actions (Start and Restart)
+// 5. Button actions (Start, Pause, Resume, and Restart)
 // ------------------------------------------------------------
+
+function startCountdownTimer() {
+  if (timeRemaining === null || timerId !== null) {
+    return;
+  }
+
+  timerId = setInterval(function () {
+    timeRemaining--;
+    if (timeRemaining <= 0) {
+      timeRemaining = 0;
+      isRunning = false;
+      isPaused = false;
+      isLost = true;
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      resumeBtn.disabled = true;
+      stopLoops();
+      updateInfoBar();
+      drawScene();
+      return;
+    }
+    updateInfoBar();
+  }, 1000);
+}
 
 function startGame() {
   if (isRunning) {
@@ -604,34 +636,49 @@ function startGame() {
   }
 
   isRunning = true;
+  isPaused = false;
   startBtn.disabled = true;
+  pauseBtn.disabled = false;
+  resumeBtn.disabled = true;
   updateInfoBar();
 
-  // Start countdown timer for levels with a time limit (Level 2 & Level 3)
-  if (timeRemaining !== null) {
-    timerId = setInterval(function () {
-      timeRemaining--;
-      if (timeRemaining <= 0) {
-        timeRemaining = 0;
-        isRunning = false;
-        isLost = true;
-        startBtn.disabled = false;
-        stopLoops();
-        updateInfoBar();
-        drawScene();
-        return;
-      }
-      updateInfoBar();
-    }, 1000);
+  startCountdownTimer();
+  gameLoop();
+}
+
+function pauseGame() {
+  if (!isRunning || isPaused) {
+    return;
   }
 
+  isPaused = true;
+  stopLoops();
+  pauseBtn.disabled = true;
+  resumeBtn.disabled = false;
+  updateInfoBar();
+  drawScene();
+}
+
+function resumeGame() {
+  if (!isRunning || !isPaused) {
+    return;
+  }
+
+  isPaused = false;
+  pauseBtn.disabled = false;
+  resumeBtn.disabled = true;
+  updateInfoBar();
+  startCountdownTimer();
   gameLoop();
 }
 
 function restartGame() {
   stopLoops();
   isRunning = false;
+  isPaused = false;
   startBtn.disabled = false;
+  pauseBtn.disabled = true;
+  resumeBtn.disabled = true;
 
   resetGameData();
   drawScene();
@@ -642,7 +689,7 @@ function restartGame() {
 // ------------------------------------------------------------
 
 function updateGame() {
-  if (!isRunning) {
+  if (!isRunning || isPaused) {
     return;
   }
 
@@ -1549,6 +1596,8 @@ function drawScene() {
       "Time's Up! You Lost",
       "Explored " + explorationPercent + "% · Score: " + discoveryPoints + " · Press Restart."
     );
+  } else if (isPaused) {
+    drawOverlayMessage("Paused", "Press Resume to continue exploring.");
   } else if (!isRunning) {
     drawOverlayMessage(level.title, "Press Start to explore freely at your own pace.");
   }
@@ -1558,7 +1607,7 @@ function gameLoop() {
   updateGame();
   drawScene();
 
-  if (isRunning) {
+  if (isRunning && !isPaused) {
     animationFrameId = requestAnimationFrame(gameLoop);
   }
 }
@@ -1568,6 +1617,8 @@ function gameLoop() {
 // ------------------------------------------------------------
 
 startBtn.addEventListener("click", startGame);
+pauseBtn.addEventListener("click", pauseGame);
+resumeBtn.addEventListener("click", resumeGame);
 restartBtn.addEventListener("click", restartGame);
 
 for (let i = 0; i < levelBtns.length; i++) {
