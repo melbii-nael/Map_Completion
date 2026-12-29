@@ -22,6 +22,13 @@ const restartBtn = document.getElementById("restartBtn");
 // 2. Game state variables
 // ------------------------------------------------------------
 const TOTAL_RELICS = 3;
+const REVEAL_RADIUS = 88;     // How far around the player the fog clears
+
+// Offscreen canvas that stores the dark fog-of-war permanently
+const fogCanvas = document.createElement("canvas");
+fogCanvas.width = canvas.width;
+fogCanvas.height = canvas.height;
+const fogCtx = fogCanvas.getContext("2d");
 
 let isRunning = false;        // True while the player is actively playing
 let isComplete = false;       // True after all relics are collected
@@ -177,7 +184,35 @@ function resetGameData() {
     delete keysPressed[key];
   }
 
+  resetFog();
   updateInfoBar();
+}
+
+// Fill the offscreen fog canvas with dark unexplored mist and reveal the camp
+function resetFog() {
+  fogCtx.globalCompositeOperation = "source-over";
+  fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+  fogCtx.fillStyle = "rgba(22, 30, 26, 0.90)";
+  fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+
+  // Always reveal the starting area around the explorer
+  revealFog(player.x, player.y, REVEAL_RADIUS);
+}
+
+// Permanently erase a soft circular area of fog around (x, y)
+function revealFog(x, y, radius) {
+  fogCtx.save();
+  fogCtx.globalCompositeOperation = "destination-out";
+
+  const gradient = fogCtx.createRadialGradient(x, y, radius * 0.45, x, y, radius);
+  gradient.addColorStop(0, "rgba(0, 0, 0, 1)");
+  gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+  fogCtx.fillStyle = gradient;
+  fogCtx.beginPath();
+  fogCtx.arc(x, y, radius, 0, Math.PI * 2);
+  fogCtx.fill();
+  fogCtx.restore();
 }
 
 // Count how many relics the player has found
@@ -343,6 +378,9 @@ function updateGame() {
     player.y = maxY;
     player.vy = 0;
   }
+
+  // Permanently reveal the fog around the explorer's current position
+  revealFog(player.x, player.y, REVEAL_RADIUS);
 
   // Check if the explorer reached any uncollected relic
   for (let i = 0; i < relics.length; i++) {
@@ -1039,6 +1077,8 @@ function drawScene() {
   drawForests();
   drawStartCamp();
   drawRelics();
+  // Draw the unexplored fog layer over the map (keeps discovered areas visible)
+  ctx.drawImage(fogCanvas, 0, 0);
   drawPlayer();
   drawMapFrameAndCompass();
 
