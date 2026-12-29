@@ -27,6 +27,7 @@ const percentText = document.getElementById("percentText");
 const progressFill = document.getElementById("progressFill");
 const scoreText = document.getElementById("scoreText");
 const pointsText = document.getElementById("pointsText");
+const timeText = document.getElementById("timeText");
 
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
@@ -53,6 +54,9 @@ const fogCtx = fogCanvas.getContext("2d");
 let currentLevelIndex = 0;
 let isRunning = false;
 let isComplete = false;
+let isLost = false;
+let timeRemaining = null;     // Seconds left in Level 2 & 3 (null in Level 1)
+let timerId = null;           // Interval handle for the countdown timer
 let animationFrameId = null;
 let discoveryPoints = 0;
 let discoveryMessage = "";
@@ -90,6 +94,7 @@ const LEVELS = [
     subtitle: "Level 1 · Beginner Exploration",
     title: "The Forgotten Meadow",
     revealRadius: 96,
+    timeLimit: null, // No timer in Level 1
     fogColor: "rgba(22, 30, 26, 0.90)",
     start: { x: 112, y: 372 },
     theme: {
@@ -181,6 +186,7 @@ const LEVELS = [
     subtitle: "Level 2 · Narrow Ruins & Obstacles",
     title: "The Lost Ruins",
     revealRadius: 82,
+    timeLimit: 120, // 2:00 countdown
     fogColor: "rgba(24, 22, 18, 0.93)",
     start: { x: 76, y: 404 },
     theme: {
@@ -278,6 +284,7 @@ const LEVELS = [
     subtitle: "Level 3 · Expert Highland Maze",
     title: "The Ember Highlands",
     revealRadius: 72,
+    timeLimit: 150, // 2:30 countdown
     fogColor: "rgba(18, 16, 22, 0.94)",
     start: { x: 68, y: 244 },
     theme: {
@@ -411,6 +418,8 @@ function resetGameData() {
   player.facing = 1;
   player.walkCycle = 0;
   isComplete = false;
+  isLost = false;
+  timeRemaining = level.timeLimit;
 
   // Fresh copy of relics for the current level
   relics = level.relics.map(function (r) {
@@ -532,15 +541,27 @@ function countCollectedRelics() {
   return count;
 }
 
+function formatTime(seconds) {
+  if (seconds === null) {
+    return "∞";
+  }
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return mins + ":" + (secs < 10 ? "0" : "") + secs;
+}
+
 function updateInfoBar() {
   const collected = countCollectedRelics();
   percentText.textContent = explorationPercent + "%";
   progressFill.style.width = explorationPercent + "%";
   scoreText.textContent = collected + " / " + relics.length;
   pointsText.textContent = discoveryPoints;
+  timeText.textContent = formatTime(timeRemaining);
 
   if (isComplete) {
     statusText.textContent = "Complete!";
+  } else if (isLost) {
+    statusText.textContent = "Time's Up!";
   } else if (isRunning) {
     statusText.textContent = "Exploring";
   } else {
@@ -549,6 +570,11 @@ function updateInfoBar() {
 }
 
 function stopLoops() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
@@ -564,13 +590,32 @@ function startGame() {
     return;
   }
 
-  if (isComplete) {
+  if (isComplete || isLost) {
     resetGameData();
   }
 
   isRunning = true;
   startBtn.disabled = true;
   updateInfoBar();
+
+  // Start countdown timer for levels with a time limit (Level 2 & Level 3)
+  if (timeRemaining !== null) {
+    timerId = setInterval(function () {
+      timeRemaining--;
+      if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        isRunning = false;
+        isLost = true;
+        startBtn.disabled = false;
+        stopLoops();
+        updateInfoBar();
+        drawScene();
+        return;
+      }
+      updateInfoBar();
+    }, 1000);
+  }
+
   gameLoop();
 }
 
@@ -1490,6 +1535,11 @@ function drawScene() {
       ? "Final Score: " + discoveryPoints + " · Choose the next level above!"
       : "All levels complete! Final Score: " + discoveryPoints;
     drawOverlayMessage(level.title + " Complete!", nextHint);
+  } else if (isLost) {
+    drawOverlayMessage(
+      "Time's Up! You Lost",
+      "Explored " + explorationPercent + "% · Score: " + discoveryPoints + " · Press Restart."
+    );
   } else if (!isRunning) {
     drawOverlayMessage(level.title, "Press Start to explore freely at your own pace.");
   }
