@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Map Completion Adventure</title>
+
+  <!-- Link to the stylesheet for colors, layout, and the adventure theme -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Main page container that keeps everything centered and tidy -->
+  <main class="game-container">
+    <!-- Title area -->
+    <header class="game-header">
+      <p class="subtitle">Simple Canvas Adventure</p>
+      <h1 class="game-title">Map Completion</h1>
+    </header>
+
+    <!-- Small information bar showing current game status and stats -->
+    <section class="info-bar" aria-label="Game information">
+      <div class="info-item">
+        <span class="info-label">Status</span>
+        <span id="statusText" class="info-value">Ready</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Relics</span>
+        <span id="scoreText" class="info-value">0 / 3</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Time</span>
+        <span id="timeText" class="info-value">0s</span>
+      </div>
+    </section>
+
+    <!-- Game canvas where the adventure map and explorer are drawn -->
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="480" aria-label="Adventure game canvas">
+        Your browser does not support the HTML5 canvas element.
+      </canvas>
+    </div>
+
+    <!-- Action buttons for starting and restarting the game -->
+    <div class="controls">
+      <button id="startBtn" class="btn btn-primary" type="button">Start</button>
+      <button id="restartBtn" class="btn btn-secondary" type="button">Restart</button>
+    </div>
+
+    <!-- Short, beginner-friendly instructions under the buttons -->
+    <p class="instructions">
+      Press <strong>Start</strong> to begin. Use the <strong>Arrow keys</strong> or
+      <strong>W A S D</strong> to guide your explorer across the map.
+    </p>
+  </main>
+
+  <!-- Link to the plain JavaScript file that runs the game -->
+  <!-- Placed at the bottom so the HTML elements load first -->
+  <script src="script.js"></script>
+</body>
+</html>
