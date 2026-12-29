@@ -15,6 +15,7 @@ const statusText = document.getElementById("statusText");
 const percentText = document.getElementById("percentText");
 const progressFill = document.getElementById("progressFill");
 const scoreText = document.getElementById("scoreText");
+const pointsText = document.getElementById("pointsText");
 
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
@@ -43,6 +44,9 @@ const fogCtx = fogCanvas.getContext("2d");
 let isRunning = false;        // True while the player is actively playing
 let isComplete = false;       // True after 100% of the map is explored
 let animationFrameId = null;  // Holds requestAnimationFrame so we can stop it
+let discoveryPoints = 0;      // Reward points earned by discovering landmarks
+let discoveryMessage = "";    // Current toast message shown on screen
+let discoveryTimer = 0;       // Frames remaining to display the discovery message
 
 // Track which movement keys are currently held down
 const keysPressed = {};
@@ -63,6 +67,9 @@ const player = {
 
 // Collectible relics placed along the adventure route
 let relics = [];
+
+// Special discoverable landmarks (huts, bridge, treasure spot, signboard, etc.)
+let landmarks = [];
 
 // ------------------------------------------------------------
 // 3. Map environment data (easy to tweak or rearrange!)
@@ -216,6 +223,21 @@ function resetGameData() {
     { x: 676, y: 242, radius: 13, collected: false }  // Eastern highland clearing
   ];
 
+  // Reset discovery points, banner message, and all special landmarks
+  discoveryPoints = 0;
+  discoveryMessage = "";
+  discoveryTimer = 0;
+
+  landmarks = [
+    { id: "hut", name: "Cozy Hut", x: 86, y: 344, radius: 42, points: 50, discovered: false },
+    { id: "sign", name: "Trail Signboard", x: 162, y: 312, radius: 34, points: 30, discovered: false },
+    { id: "arch", name: "Stone Arch", x: 216, y: 178, radius: 42, points: 60, discovered: false },
+    { id: "pond", name: "Whispering Pond", x: 416, y: 128, radius: 74, points: 40, discovered: false },
+    { id: "bridge", name: "Old Bridge", x: 405, y: 264, radius: 44, points: 50, discovered: false },
+    { id: "treasure", name: "Treasure Spot", x: 522, y: 332, radius: 34, points: 100, discovered: false },
+    { id: "shrine", name: "Sunlit Shrine", x: 636, y: 248, radius: 42, points: 80, discovered: false }
+  ];
+
   // Clear any held keys so the player doesn't move unexpectedly
   for (const key in keysPressed) {
     delete keysPressed[key];
@@ -298,6 +320,7 @@ function updateInfoBar() {
   percentText.textContent = explorationPercent + "%";
   progressFill.style.width = explorationPercent + "%";
   scoreText.textContent = collected + " / " + TOTAL_RELICS;
+  pointsText.textContent = discoveryPoints;
 
   if (isComplete) {
     statusText.textContent = "Complete!";
@@ -447,8 +470,31 @@ function updateGame() {
 
     if (distance < player.size + relic.radius) {
       relic.collected = true;
+      discoveryPoints += 25;
+      showDiscoveryMessage("Relic Found! (+25 pts)");
       updateInfoBar();
     }
+  }
+
+  // Check if the explorer approached a new special landmark
+  for (let i = 0; i < landmarks.length; i++) {
+    const landmark = landmarks[i];
+    if (landmark.discovered) {
+      continue;
+    }
+
+    const distance = Math.hypot(player.x - landmark.x, player.y - landmark.y);
+    if (distance <= landmark.radius + player.size * 0.5) {
+      landmark.discovered = true;
+      discoveryPoints += landmark.points;
+      showDiscoveryMessage("Discovered: " + landmark.name + " (+" + landmark.points + " pts)");
+      updateInfoBar();
+    }
+  }
+
+  // Count down the discovery toast message timer
+  if (discoveryTimer > 0) {
+    discoveryTimer--;
   }
 
   // Finish the game when 100% of the map has been explored
@@ -959,47 +1005,108 @@ function drawForests() {
   }
 }
 
+// Show a brief discovery notification banner near the top of the canvas
+function showDiscoveryMessage(message) {
+  discoveryMessage = message;
+  discoveryTimer = 170; // ~2.8 seconds at 60fps
+}
+
+// Draw the discovery notification banner when active
+function drawDiscoveryMessage() {
+  if (discoveryTimer <= 0 || !discoveryMessage) {
+    return;
+  }
+
+  const alpha = discoveryTimer < 30 ? discoveryTimer / 30 : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = "bold 14px Georgia, serif";
+  const textWidth = ctx.measureText(discoveryMessage).width;
+  const boxWidth = Math.max(240, textWidth + 36);
+  const boxHeight = 36;
+  const x = (canvas.width - boxWidth) / 2;
+  const y = 20;
+
+  ctx.fillStyle = "rgba(44, 36, 25, 0.90)";
+  ctx.strokeStyle = "#f0b429";
+  ctx.lineWidth = 2;
+  ctx.fillRect(x, y, boxWidth, boxHeight);
+  ctx.strokeRect(x, y, boxWidth, boxHeight);
+
+  ctx.fillStyle = "#fffaf0";
+  ctx.textAlign = "center";
+  ctx.fillText(discoveryMessage, canvas.width / 2, y + 23);
+  ctx.restore();
+}
+
 // Layer 8: Simple landmarks to make The Forgotten Meadow fun to explore
-function drawLandmarkLabel(text, x, y) {
+function drawLandmarkLabel(text, x, y, discovered) {
   ctx.save();
   ctx.font = "bold 11px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(44, 36, 25, 0.78)";
-  ctx.fillText(text, x, y);
+  ctx.fillStyle = discovered ? "#6b470c" : "rgba(44, 36, 25, 0.78)";
+  ctx.fillText(discovered ? "★ " + text : text, x, y);
   ctx.restore();
 }
 
 function drawLandmarks() {
-  // 1. Starting Camp Tent (southwest)
+  const byId = {};
+  for (let i = 0; i < landmarks.length; i++) {
+    byId[landmarks[i].id] = landmarks[i];
+  }
+
+  // 1. Cozy Wooden Hut (southwest)
   const tx = 86;
   const ty = 344;
-
   ctx.fillStyle = "rgba(40, 34, 24, 0.22)";
   ctx.beginPath();
-  ctx.ellipse(tx + 3, ty + 14, 18, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(tx + 3, ty + 14, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#e6d3ad";
-  ctx.strokeStyle = "#6c5132";
-  ctx.lineWidth = 1.8;
+  // Hut walls
+  ctx.fillStyle = "#c9a675";
+  ctx.strokeStyle = "#5c3d1e";
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(tx - 14, ty - 4, 28, 18);
+  ctx.strokeRect(tx - 14, ty - 4, 28, 18);
+
+  // Warm wooden roof
+  ctx.fillStyle = "#8c4a2f";
   ctx.beginPath();
-  ctx.moveTo(tx, ty - 14);
-  ctx.lineTo(tx - 16, ty + 12);
-  ctx.lineTo(tx + 16, ty + 12);
+  ctx.moveTo(tx, ty - 18);
+  ctx.lineTo(tx - 18, ty - 2);
+  ctx.lineTo(tx + 18, ty - 2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#5c4228";
+  // Door and small glowing window
+  ctx.fillStyle = "#5c3d1e";
+  ctx.fillRect(tx - 4, ty + 3, 8, 11);
+  ctx.fillStyle = "#ffd97d";
+  ctx.fillRect(tx + 6, ty + 2, 5, 5);
+  drawLandmarkLabel("Cozy Hut", tx, ty + 28, byId.hut && byId.hut.discovered);
+
+  // 2. Trail Signboard (along the southwest path)
+  const sgx = 162;
+  const sgy = 312;
+  ctx.fillStyle = "#6b4728";
+  ctx.fillRect(sgx - 2, sgy - 8, 4, 20);
+  ctx.fillStyle = "#d9b782";
+  ctx.strokeStyle = "#5c3d1e";
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(tx, ty - 2);
-  ctx.lineTo(tx - 6, ty + 12);
-  ctx.lineTo(tx + 6, ty + 12);
+  ctx.moveTo(sgx - 10, sgy - 12);
+  ctx.lineTo(sgx + 12, sgy - 12);
+  ctx.lineTo(sgx + 17, sgy - 6);
+  ctx.lineTo(sgx + 12, sgy);
+  ctx.lineTo(sgx - 10, sgy);
   ctx.closePath();
   ctx.fill();
-  drawLandmarkLabel("Camp", tx, ty + 27);
+  ctx.stroke();
+  drawLandmarkLabel("Signboard", sgx, sgy + 24, byId.sign && byId.sign.discovered);
 
-  // 2. Old Stone Arch (northwest meadow)
+  // 3. Old Stone Arch (northwest meadow)
   const ax = 216;
   const ay = 178;
   ctx.fillStyle = "rgba(40, 36, 28, 0.18)";
@@ -1018,15 +1125,36 @@ function drawLandmarks() {
   ctx.beginPath();
   ctx.arc(ax, ay + 10, 17, Math.PI, 0);
   ctx.stroke();
-  drawLandmarkLabel("Stone Arch", ax, ay - 14);
+  drawLandmarkLabel("Stone Arch", ax, ay - 14, byId.arch && byId.arch.discovered);
 
-  // 3. Whispering Pond label
-  drawLandmarkLabel("Whispering Pond", 416, 94);
+  // 4. Whispering Pond label
+  drawLandmarkLabel("Whispering Pond", 416, 94, byId.pond && byId.pond.discovered);
 
-  // 4. Old Bridge label
-  drawLandmarkLabel("Old Bridge", 405, 294);
+  // 5. Old Bridge label
+  drawLandmarkLabel("Old Bridge", 405, 294, byId.bridge && byId.bridge.discovered);
 
-  // 5. Sunlit Shrine (eastern clearing)
+  // 6. Treasure Spot (golden X and small chest east of the river)
+  const trx = 522;
+  const tryPos = 332;
+  ctx.strokeStyle = "#b94a38";
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(trx - 9, tryPos - 9);
+  ctx.lineTo(trx + 9, tryPos + 9);
+  ctx.moveTo(trx + 9, tryPos - 9);
+  ctx.lineTo(trx - 9, tryPos + 9);
+  ctx.stroke();
+
+  ctx.fillStyle = "#b87a2e";
+  ctx.strokeStyle = "#5c3a12";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(trx + 10, tryPos - 4, 14, 10);
+  ctx.strokeRect(trx + 10, tryPos - 4, 14, 10);
+  ctx.fillStyle = "#f0b429";
+  ctx.fillRect(trx + 15, tryPos - 1, 4, 4);
+  drawLandmarkLabel("Treasure Spot", trx + 4, tryPos + 24, byId.treasure && byId.treasure.discovered);
+
+  // 7. Sunlit Shrine (eastern clearing)
   const sx = 636;
   const sy = 248;
   ctx.fillStyle = "rgba(40, 36, 28, 0.2)";
@@ -1054,7 +1182,7 @@ function drawLandmarks() {
   ctx.beginPath();
   ctx.arc(sx, sy - 6, 3, 0, Math.PI * 2);
   ctx.fill();
-  drawLandmarkLabel("Sunlit Shrine", sx, sy + 30);
+  drawLandmarkLabel("Sunlit Shrine", sx, sy + 30, byId.shrine && byId.shrine.discovered);
 }
 
 // Layer 9: Subtle inner map border and decorative compass rose
@@ -1310,9 +1438,10 @@ function drawScene() {
   ctx.drawImage(fogCanvas, 0, 0);
   drawPlayer();
   drawMapFrameAndCompass();
+  drawDiscoveryMessage();
 
   if (isComplete) {
-    drawOverlayMessage("Meadow Complete! (100%)", "Take a look around or press Restart to explore again.");
+    drawOverlayMessage("Meadow Complete! (100%)", "Total Points: " + discoveryPoints + " · Press Restart to play again.");
   } else if (!isRunning) {
     drawOverlayMessage(LEVEL_NAME, "Press Start to explore freely at your own pace.");
   }
