@@ -24,27 +24,31 @@
       <button id="level3Btn" class="level-btn" type="button">Level 3: Highlands</button>
     </div>
 
-    <!-- Small information bar showing current game status and stats -->
+    <!-- Clean HUD showing current level, completion, score, status, and timer (Level 2 only) -->
     <section class="info-bar" aria-label="Game information">
       <div class="info-item">
-        <span class="info-label">Status</span>
-        <span id="statusText" class="info-value">Ready</span>
+        <span class="info-label">Level</span>
+        <span id="levelBadge" class="info-value">1 / 3</span>
       </div>
       <div class="info-item">
-        <span class="info-label">Explored</span>
+        <span class="info-label">Completion</span>
         <span id="percentText" class="info-value">0%</span>
-      </div>
-      <div class="info-item">
-        <span class="info-label">Relics</span>
-        <span id="scoreText" class="info-value">0 / 3</span>
       </div>
       <div class="info-item">
         <span class="info-label">Score</span>
         <span id="pointsText" class="info-value">0</span>
       </div>
       <div class="info-item">
+        <span class="info-label">Relics</span>
+        <span id="scoreText" class="info-value">0 / 3</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Status</span>
+        <span id="statusText" class="info-value">Ready</span>
+      </div>
+      <div id="timeItem" class="info-item" hidden>
         <span class="info-label">Time</span>
-        <span id="timeText" class="info-value">∞</span>
+        <span id="timeText" class="info-value">2:00</span>
       </div>
     </section>
 

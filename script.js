@@ -22,11 +22,13 @@ const levelBtns = [
   document.getElementById("level3Btn")
 ];
 
+const levelBadge = document.getElementById("levelBadge");
 const statusText = document.getElementById("statusText");
 const percentText = document.getElementById("percentText");
 const progressFill = document.getElementById("progressFill");
 const scoreText = document.getElementById("scoreText");
 const pointsText = document.getElementById("pointsText");
+const timeItem = document.getElementById("timeItem");
 const timeText = document.getElementById("timeText");
 
 const startBtn = document.getElementById("startBtn");
@@ -552,11 +554,18 @@ function formatTime(seconds) {
 
 function updateInfoBar() {
   const collected = countCollectedRelics();
+  levelBadge.textContent = (currentLevelIndex + 1) + " / " + LEVELS.length;
   percentText.textContent = explorationPercent + "%";
   progressFill.style.width = explorationPercent + "%";
   scoreText.textContent = collected + " / " + relics.length;
   pointsText.textContent = discoveryPoints;
-  timeText.textContent = formatTime(timeRemaining);
+
+  // Display the timer readout only during Level 2
+  const showTimer = currentLevelIndex === 1;
+  timeItem.hidden = !showTimer;
+  if (showTimer) {
+    timeText.textContent = formatTime(timeRemaining);
+  }
 
   if (isComplete) {
     statusText.textContent = "Complete!";
