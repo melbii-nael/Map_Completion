@@ -78,6 +78,8 @@ const player = {
 // Active level runtime data
 let relics = [];
 let landmarks = [];
+let hazards = [];             // Moving blockers (empty in Level 1)
+let hitCooldown = 0;          // Brief grace period after bumping a hazard
 
 // ------------------------------------------------------------
 // 3. Level definitions (3 distinct maps with escalating challenge)
@@ -170,7 +172,8 @@ const LEVELS = [
       { id: "bridge", type: "label", name: "Old Bridge", x: 405, y: 264, radius: 44, points: 50 },
       { id: "treasure", type: "treasure", name: "Treasure Spot", x: 522, y: 332, radius: 34, points: 100 },
       { id: "shrine", type: "shrine", name: "Sunlit Shrine", x: 636, y: 248, radius: 42, points: 80 }
-    ]
+    ],
+    hazards: [] // Level 1 stays completely free of moving blockers
   },
 
   // ---------- LEVEL 2: THE LOST RUINS ----------
@@ -262,6 +265,11 @@ const LEVELS = [
       { id: "shrine", type: "shrine", name: "Mossy Statue", x: 518, y: 118, radius: 40, points: 85 },
       { id: "treasure2", type: "treasure", name: "Hidden Crypt", x: 668, y: 354, radius: 36, points: 120 },
       { id: "pond", type: "label", name: "Ancient Well", x: 392, y: 146, radius: 66, points: 45 }
+    ],
+    hazards: [
+      { type: "guard", x1: 274, y1: 312, x2: 274, y2: 400, radius: 13, speed: 1.5 },
+      { type: "guard", x1: 454, y1: 256, x2: 590, y2: 256, radius: 13, speed: 1.6 },
+      { type: "boulder", x1: 596, y1: 300, x2: 716, y2: 300, radius: 13, speed: 2.0 }
     ]
   },
 
@@ -356,6 +364,12 @@ const LEVELS = [
       { id: "shrine", type: "shrine", name: "Ash Shrine", x: 504, y: 258, radius: 38, points: 95 },
       { id: "treasure1", type: "treasure", name: "Ember Vault", x: 676, y: 236, radius: 36, points: 130 },
       { id: "treasure2", type: "treasure", name: "Summit Beacon", x: 676, y: 382, radius: 36, points: 150 }
+    ],
+    hazards: [
+      { type: "guard", x1: 170, y1: 184, x2: 170, y2: 266, radius: 13, speed: 1.8 },
+      { type: "boulder", x1: 224, y1: 314, x2: 334, y2: 314, radius: 14, speed: 2.3 },
+      { type: "guard", x1: 492, y1: 176, x2: 592, y2: 176, radius: 13, speed: 1.9 },
+      { type: "boulder", x1: 586, y1: 344, x2: 704, y2: 344, radius: 14, speed: 2.4 }
     ]
   }
 ];
@@ -418,6 +432,24 @@ function resetGameData() {
       radius: l.radius,
       points: l.points,
       discovered: false
+    };
+  });
+
+  // Fresh copy of moving blockers (patrol guards & rolling rocks)
+  hitCooldown = 0;
+  hazards = (level.hazards || []).map(function (h) {
+    return {
+      type: h.type,
+      x1: h.x1,
+      y1: h.y1,
+      x2: h.x2,
+      y2: h.y2,
+      x: h.x1,
+      y: h.y1,
+      radius: h.radius,
+      speed: h.speed,
+      dir: 1,
+      angle: 0
     };
   });
 
@@ -643,6 +675,46 @@ function updateGame() {
 
   if (discoveryTimer > 0) {
     discoveryTimer--;
+  }
+
+  // Update moving blockers (patrol guards & rolling rocks) and check collisions
+  if (hitCooldown > 0) {
+    hitCooldown--;
+  }
+
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    const targetX = h.dir === 1 ? h.x2 : h.x1;
+    const targetY = h.dir === 1 ? h.y2 : h.y1;
+    const dx = targetX - h.x;
+    const dy = targetY - h.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist <= h.speed) {
+      h.x = targetX;
+      h.y = targetY;
+      h.dir *= -1;
+    } else {
+      h.x += (dx / dist) * h.speed;
+      h.y += (dy / dist) * h.speed;
+    }
+
+    if (h.type === "boulder") {
+      h.angle += 0.14 * h.dir;
+    }
+
+    // Push player back to start if they collide with a moving blocker
+    if (hitCooldown === 0 && Math.hypot(player.x - h.x, player.y - h.y) < player.size * 0.72 + h.radius) {
+      player.x = level.start.x;
+      player.y = level.start.y;
+      player.vx = 0;
+      player.vy = 0;
+      hitCooldown = 45;
+      discoveryPoints = Math.max(0, discoveryPoints - 10);
+      const label = h.type === "guard" ? "Patrol Guard" : "Rolling Rock";
+      showDiscoveryMessage("Avoid the " + label + "! (-10 pts)");
+      updateInfoBar();
+    }
   }
 
   // Finish the level when 100% of the map is explored
@@ -1145,6 +1217,73 @@ function drawLandmarks() {
   }
 }
 
+// Draw moving blockers (patrol guards and rolling rocks)
+function drawHazards() {
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    ctx.save();
+    ctx.translate(h.x, h.y);
+
+    // Subtle warning shadow underneath
+    ctx.fillStyle = "rgba(185, 56, 42, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, h.radius * 0.65, h.radius * 1.15, h.radius * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (h.type === "guard") {
+      // Sentry body / cloak
+      ctx.fillStyle = "#3f4a5c";
+      ctx.strokeStyle = "#1c222b";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 2, h.radius * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Helmet
+      ctx.fillStyle = "#9aa3ad";
+      ctx.beginPath();
+      ctx.arc(0, -6, h.radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Red guard plume
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath();
+      ctx.arc(0, -12, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Small spear
+      ctx.strokeStyle = "#6b4728";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(h.radius * 0.8, 10);
+      ctx.lineTo(h.radius * 0.8, -14);
+      ctx.stroke();
+    } else {
+      // Rolling boulder with rotating crack lines
+      ctx.rotate(h.angle);
+      ctx.fillStyle = "#6e655b";
+      ctx.strokeStyle = "#38322c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#474038";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-h.radius * 0.5, -h.radius * 0.3);
+      ctx.lineTo(h.radius * 0.2, h.radius * 0.1);
+      ctx.lineTo(h.radius * 0.55, h.radius * 0.45);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
 function drawRelics() {
   for (let i = 0; i < relics.length; i++) {
     const relic = relics[i];
@@ -1340,6 +1479,7 @@ function drawScene() {
   drawForests();
   drawLandmarks();
   drawRelics();
+  drawHazards();
   ctx.drawImage(fogCanvas, 0, 0);
   drawPlayer();
   drawMapFrameAndCompass();
