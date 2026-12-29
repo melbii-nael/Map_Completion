@@ -36,6 +36,7 @@ const pauseBtn = document.getElementById("pauseBtn");
 const resumeBtn = document.getElementById("resumeBtn");
 const restartBtn = document.getElementById("restartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
+const soundBtn = document.getElementById("soundBtn");
 
 // ------------------------------------------------------------
 // 2. Game constants and state variables
@@ -93,6 +94,8 @@ let hitCooldown = 0;          // Brief grace period after bumping a hazard
 let particles = [];           // Sparkle particles for discoveries & exploration
 let floatingTexts = [];       // Floating "+pts" popups
 let animTime = 0;             // Smooth global animation clock
+let soundEnabled = true;      // Toggled by the Sound On/Off button
+let audioCtx = null;          // Created lazily on first sound playback
 
 // ------------------------------------------------------------
 // 3. Level definitions (3 distinct maps with escalating challenge)
@@ -627,6 +630,7 @@ function startCountdownTimer() {
       pauseBtn.disabled = true;
       resumeBtn.disabled = true;
       stopLoops();
+      playLoseSound();
       updateInfoBar();
       drawScene();
       return;
@@ -692,6 +696,67 @@ function restartGame() {
 
   resetGameData();
   drawScene();
+}
+
+// ------------------------------------------------------------
+// 5b. Simple Web Audio sound effects (no external audio files)
+// ------------------------------------------------------------
+
+function playTone(frequency, duration, delay, type, volume) {
+  if (!soundEnabled) {
+    return;
+  }
+
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return;
+    }
+
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+
+    const now = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = type || "triangle";
+    osc.frequency.setValueAtTime(frequency, now);
+
+    gain.gain.setValueAtTime(volume || 0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration);
+  } catch (err) {
+    // Ignore audio errors so the game always runs smoothly
+  }
+}
+
+function playDiscoverySound() {
+  playTone(523.25, 0.14, 0, "triangle", 0.08);
+  playTone(659.25, 0.22, 0.1, "triangle", 0.08);
+}
+
+function playWinSound() {
+  playTone(523.25, 0.16, 0, "triangle", 0.09);
+  playTone(659.25, 0.16, 0.12, "triangle", 0.09);
+  playTone(783.99, 0.16, 0.24, "triangle", 0.09);
+  playTone(1046.5, 0.35, 0.36, "triangle", 0.10);
+}
+
+function playLoseSound() {
+  playTone(329.63, 0.22, 0, "sawtooth", 0.06);
+  playTone(261.63, 0.35, 0.18, "sawtooth", 0.06);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
 }
 
 // ------------------------------------------------------------
@@ -772,6 +837,7 @@ function updateGame() {
       spawnParticles(relic.x, relic.y, "#f0b429", 14);
       spawnFloatingText(relic.x, relic.y - 12, "+25", "#ffe082");
       showDiscoveryMessage("Relic Found! (+25 pts)");
+      playDiscoverySound();
       updateInfoBar();
     }
   }
@@ -787,6 +853,7 @@ function updateGame() {
       spawnParticles(landmark.x, landmark.y, "#fff0a6", 18);
       spawnFloatingText(landmark.x, landmark.y - 18, "+" + landmark.points, "#ffd166");
       showDiscoveryMessage("Discovered: " + landmark.name + " (+" + landmark.points + " pts)");
+      playDiscoverySound();
       updateInfoBar();
     }
   }
@@ -831,6 +898,7 @@ function updateGame() {
       discoveryPoints = Math.max(0, discoveryPoints - 10);
       const label = h.type === "guard" ? "Patrol Guard" : "Rolling Rock";
       showDiscoveryMessage("Avoid the " + label + "! (-10 pts)");
+      playLoseSound();
       updateInfoBar();
     }
   }
@@ -847,6 +915,7 @@ function updateGame() {
     resumeBtn.disabled = true;
     nextLevelBtn.hidden = currentLevelIndex >= LEVELS.length - 1;
     stopLoops();
+    playWinSound();
     updateInfoBar();
   }
 }
@@ -1746,6 +1815,7 @@ nextLevelBtn.addEventListener("click", function () {
     loadLevel(currentLevelIndex + 1);
   }
 });
+soundBtn.addEventListener("click", toggleSound);
 
 for (let i = 0; i < levelBtns.length; i++) {
   levelBtns[i].addEventListener("click", function () {
