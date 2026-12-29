@@ -1,7 +1,8 @@
 /*
   script.js
-  Basic starter script for the Map Completion adventure page.
-  Uses only plain JavaScript and the HTML5 Canvas 2D API.
+  Illustrated adventure map using plain JavaScript and the HTML5 Canvas 2D API.
+  Draws forests, rocks, rivers, wooden bridges, winding paths, and mountains,
+  with the entire playable map visible on one screen.
 */
 
 // ------------------------------------------------------------
@@ -31,47 +32,134 @@ let animationFrameId = null;  // Holds requestAnimationFrame so we can stop it
 // Track which movement keys are currently held down
 const keysPressed = {};
 
-// Player explorer starting properties
+// Player explorer starting properties (at the southwest camp)
 const player = {
-  x: 110,
-  y: 360,
-  radius: 14,
+  x: 112,
+  y: 372,
+  radius: 13,
   speed: 3.2
 };
 
-// Simple collectible markers placed on the adventure map
+// Collectible relics placed along the adventure route
 let relics = [];
 
-// Fixed decorative trees for the simple adventure scene
-const trees = [
-  { x: 90, y: 110, size: 22 },
-  { x: 145, y: 90, size: 18 },
-  { x: 120, y: 170, size: 20 },
-  { x: 640, y: 120, size: 24 },
-  { x: 700, y: 145, size: 19 },
-  { x: 720, y: 310, size: 22 },
-  { x: 660, y: 365, size: 18 },
-  { x: 250, y: 385, size: 20 },
-  { x: 310, y: 410, size: 17 },
-  { x: 520, y: 100, size: 18 }
+// ------------------------------------------------------------
+// 3. Map environment data (easy to tweak or rearrange!)
+// ------------------------------------------------------------
+
+// Mountain peaks (clustered in the northwest and northeast)
+const mountains = [
+  // Northwest range
+  { x: 118, y: 122, width: 112, height: 88, snow: true },
+  { x: 185, y: 134, width: 96, height: 74, snow: true },
+  { x: 74, y: 145, width: 82, height: 60, snow: false },
+  { x: 244, y: 128, width: 80, height: 58, snow: false },
+  // Northeast range
+  { x: 635, y: 118, width: 116, height: 92, snow: true },
+  { x: 710, y: 136, width: 96, height: 74, snow: true },
+  { x: 576, y: 132, width: 78, height: 56, snow: false }
+];
+
+// Pine forests (conifer trees)
+const pineTrees = [
+  // Northwest woods
+  { x: 52, y: 205, size: 19 },
+  { x: 84, y: 222, size: 22 },
+  { x: 58, y: 256, size: 20 },
+  { x: 118, y: 205, size: 18 },
+  { x: 148, y: 228, size: 16 },
+  // Upper-center ridge near the lake
+  { x: 312, y: 102, size: 17 },
+  { x: 342, y: 84, size: 19 },
+  { x: 486, y: 86, size: 18 },
+  { x: 518, y: 106, size: 21 },
+  { x: 544, y: 142, size: 18 },
+  // Eastern forest
+  { x: 734, y: 210, size: 21 },
+  { x: 702, y: 228, size: 19 },
+  { x: 752, y: 252, size: 22 },
+  { x: 726, y: 292, size: 19 },
+  { x: 748, y: 332, size: 21 },
+  { x: 696, y: 344, size: 18 },
+  { x: 656, y: 378, size: 20 },
+  { x: 718, y: 392, size: 22 },
+  // Southern woods
+  { x: 248, y: 404, size: 20 },
+  { x: 284, y: 422, size: 18 },
+  { x: 320, y: 398, size: 19 },
+  { x: 528, y: 392, size: 20 },
+  { x: 566, y: 416, size: 19 },
+  { x: 604, y: 398, size: 21 }
+];
+
+// Leafy oak-style trees for variety
+const oakTrees = [
+  { x: 178, y: 296, size: 15 },
+  { x: 210, y: 324, size: 13 },
+  { x: 274, y: 212, size: 14 },
+  { x: 536, y: 210, size: 15 },
+  { x: 568, y: 246, size: 13 },
+  { x: 626, y: 318, size: 15 },
+  { x: 468, y: 372, size: 14 },
+  { x: 196, y: 420, size: 14 }
+];
+
+// Rock and boulder clusters near mountains, riverbanks, and trails
+const rocks = [
+  { x: 132, y: 158, r: 10 },
+  { x: 152, y: 164, r: 7 },
+  { x: 278, y: 152, r: 9 },
+  { x: 356, y: 154, r: 8 },
+  { x: 472, y: 178, r: 10 },
+  { x: 492, y: 186, r: 6 },
+  { x: 602, y: 162, r: 11 },
+  { x: 624, y: 170, r: 7 },
+  { x: 678, y: 186, r: 9 },
+  { x: 350, y: 312, r: 9 },
+  { x: 368, y: 320, r: 6 },
+  { x: 444, y: 344, r: 10 },
+  { x: 158, y: 398, r: 8 },
+  { x: 590, y: 360, r: 9 },
+  { x: 606, y: 368, r: 6 }
+];
+
+// Small wildflowers and grass tufts to bring the meadows to life
+const flowers = [
+  { x: 155, y: 342, color: "#fff5b8" },
+  { x: 230, y: 248, color: "#f6c1c1" },
+  { x: 262, y: 312, color: "#fff5b8" },
+  { x: 302, y: 346, color: "#dce8ff" },
+  { x: 496, y: 288, color: "#fff5b8" },
+  { x: 540, y: 332, color: "#f6c1c1" },
+  { x: 608, y: 256, color: "#dce8ff" },
+  { x: 652, y: 294, color: "#fff5b8" },
+  { x: 324, y: 192, color: "#f6c1c1" },
+  { x: 498, y: 138, color: "#fff5b8" }
+];
+
+const grassTufts = [
+  { x: 140, y: 282 }, { x: 204, y: 214 }, { x: 294, y: 268 },
+  { x: 322, y: 312 }, { x: 478, y: 224 }, { x: 518, y: 316 },
+  { x: 596, y: 218 }, { x: 660, y: 268 }, { x: 452, y: 416 },
+  { x: 170, y: 432 }, { x: 626, y: 428 }, { x: 262, y: 176 }
 ];
 
 // ------------------------------------------------------------
-// 3. Setup and reset helpers
+// 4. Setup and reset helpers
 // ------------------------------------------------------------
 
 // Reset player position, relics, score, and timer back to the beginning
 function resetGameData() {
-  player.x = 110;
-  player.y = 360;
+  player.x = 112;
+  player.y = 372;
   elapsedSeconds = 0;
   isComplete = false;
 
-  // Create fresh relic objects so they are all uncollected again
+  // Place the three relics in scenic spots along the map
   relics = [
-    { x: 240, y: 150, radius: 13, collected: false },
-    { x: 465, y: 270, radius: 13, collected: false },
-    { x: 675, y: 215, radius: 13, collected: false }
+    { x: 238, y: 196, radius: 13, collected: false }, // Northwest meadow
+    { x: 522, y: 270, radius: 13, collected: false }, // East of the river bridge
+    { x: 676, y: 242, radius: 13, collected: false }  // Eastern highland clearing
   ];
 
   // Clear any held keys so the player doesn't move unexpectedly
@@ -122,7 +210,7 @@ function stopLoops() {
 }
 
 // ------------------------------------------------------------
-// 4. Button actions (Start and Restart)
+// 5. Button actions (Start and Restart)
 // ------------------------------------------------------------
 
 function startGame() {
@@ -159,7 +247,7 @@ function restartGame() {
 }
 
 // ------------------------------------------------------------
-// 5. Game update logic (movement & collecting relics)
+// 6. Game update logic (movement & collecting relics)
 // ------------------------------------------------------------
 
 function updateGame() {
@@ -194,8 +282,8 @@ function updateGame() {
   player.x += moveX * player.speed;
   player.y += moveY * player.speed;
 
-  // Keep the explorer inside the borders of the canvas
-  const margin = player.radius + 8;
+  // Keep the explorer inside the visible borders of the map
+  const margin = player.radius + 12;
   player.x = Math.max(margin, Math.min(canvas.width - margin, player.x));
   player.y = Math.max(margin, Math.min(canvas.height - margin, player.y));
 
@@ -227,16 +315,38 @@ function updateGame() {
 }
 
 // ------------------------------------------------------------
-// 6. Drawing functions for the simple adventure map
+// 7. Environment drawing functions (back-to-front layers)
 // ------------------------------------------------------------
 
-// Draw the parchment map background and subtle map grid lines
-function drawBackground() {
-  ctx.fillStyle = "#dfd0a6";
+// Layer 1: Warm sunlit meadow terrain, hills, and subtle atlas grid
+function drawTerrain() {
+  // Base meadow gradient
+  const groundGradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  groundGradient.addColorStop(0, "#b9c98f");
+  groundGradient.addColorStop(0.5, "#c9d198");
+  groundGradient.addColorStop(1, "#aebe82");
+  ctx.fillStyle = groundGradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle grid lines like an old explorer's map
-  ctx.strokeStyle = "rgba(108, 81, 50, 0.14)";
+  // Soft sunlit clearings and shaded highlands
+  const patches = [
+    { x: 185, y: 295, rx: 165, ry: 115, rot: -0.15, color: "rgba(130, 165, 98, 0.35)" },
+    { x: 585, y: 265, rx: 175, ry: 125, rot: 0.12, color: "rgba(122, 158, 92, 0.35)" },
+    { x: 160, y: 115, rx: 165, ry: 80, rot: -0.08, color: "rgba(138, 128, 102, 0.25)" },
+    { x: 660, y: 110, rx: 155, ry: 80, rot: 0.1, color: "rgba(138, 128, 102, 0.25)" },
+    { x: 400, y: 260, rx: 220, ry: 150, rot: 0, color: "rgba(235, 224, 176, 0.28)" }
+  ];
+
+  for (let i = 0; i < patches.length; i++) {
+    const p = patches[i];
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx, p.ry, p.rot, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle parchment map grid
+  ctx.strokeStyle = "rgba(92, 74, 46, 0.10)";
   ctx.lineWidth = 1;
   const gridSize = 40;
 
@@ -246,7 +356,6 @@ function drawBackground() {
     ctx.lineTo(x, canvas.height);
     ctx.stroke();
   }
-
   for (let y = gridSize; y < canvas.height; y += gridSize) {
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -254,96 +363,395 @@ function drawBackground() {
     ctx.stroke();
   }
 
-  // Simple meadow patches
-  ctx.fillStyle = "rgba(92, 138, 88, 0.35)";
+  // Grass tufts and wildflowers
+  ctx.strokeStyle = "rgba(74, 110, 56, 0.55)";
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < grassTufts.length; i++) {
+    const g = grassTufts[i];
+    ctx.beginPath();
+    ctx.moveTo(g.x - 4, g.y);
+    ctx.lineTo(g.x - 7, g.y - 6);
+    ctx.moveTo(g.x, g.y);
+    ctx.lineTo(g.x, g.y - 8);
+    ctx.moveTo(g.x + 4, g.y);
+    ctx.lineTo(g.x + 7, g.y - 6);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < flowers.length; i++) {
+    const f = flowers[i];
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Helper to trace the winding river path from north to south
+function traceRiverPath() {
   ctx.beginPath();
-  ctx.ellipse(210, 210, 145, 95, -0.2, 0, Math.PI * 2);
+  ctx.moveTo(418, -10);
+  ctx.bezierCurveTo(385, 65, 445, 110, 416, 170);
+  ctx.bezierCurveTo(378, 240, 435, 305, 404, 375);
+  ctx.bezierCurveTo(384, 422, 412, 455, 398, canvas.height + 10);
+}
+
+// Layer 2: Flowing river, alpine lake, shorelines, and ripples
+function drawRiverAndLake() {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Sandy riverbank outer edge
+  traceRiverPath();
+  ctx.strokeStyle = "#d9c89a";
+  ctx.lineWidth = 52;
+  ctx.stroke();
+
+  // Deeper bank border
+  traceRiverPath();
+  ctx.strokeStyle = "#487c8c";
+  ctx.lineWidth = 42;
+  ctx.stroke();
+
+  // Main turquoise river water
+  traceRiverPath();
+  ctx.strokeStyle = "#5ea3b8";
+  ctx.lineWidth = 34;
+  ctx.stroke();
+
+  // Bright inner current
+  traceRiverPath();
+  ctx.strokeStyle = "#82c2d4";
+  ctx.lineWidth = 14;
+  ctx.stroke();
+
+  // Northern alpine lake fed by the river
+  ctx.fillStyle = "#d9c89a";
+  ctx.beginPath();
+  ctx.ellipse(416, 128, 62, 34, 0.08, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.beginPath();
-  ctx.ellipse(590, 250, 155, 115, 0.15, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Small blue lake
-  ctx.fillStyle = "#6fa3b5";
-  ctx.strokeStyle = "#4d7c8d";
+  ctx.fillStyle = "#589cb2";
+  ctx.strokeStyle = "#427382";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(420, 145, 78, 42, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(416, 128, 55, 28, 0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Dashed winding adventure trail
-  ctx.save();
-  ctx.strokeStyle = "#9b7646";
-  ctx.lineWidth = 4;
-  ctx.setLineDash([10, 8]);
-  ctx.beginPath();
-  ctx.moveTo(110, 360);
-  ctx.quadraticCurveTo(175, 230, 240, 150);
-  ctx.quadraticCurveTo(350, 260, 465, 270);
-  ctx.quadraticCurveTo(580, 280, 675, 215);
-  ctx.stroke();
+  // Gentle water ripples inside the lake and river
+  ctx.strokeStyle = "rgba(235, 250, 255, 0.6)";
+  ctx.lineWidth = 1.8;
+  const ripples = [
+    { x: 394, y: 122, w: 18 },
+    { x: 424, y: 134, w: 22 },
+    { x: 406, y: 204, w: 14 },
+    { x: 402, y: 318, w: 15 },
+    { x: 396, y: 416, w: 16 }
+  ];
+  for (let i = 0; i < ripples.length; i++) {
+    const r = ripples[i];
+    ctx.beginPath();
+    ctx.moveTo(r.x - r.w / 2, r.y);
+    ctx.quadraticCurveTo(r.x, r.y - 3, r.x + r.w / 2, r.y);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
-// Draw simple pine-style trees on the map
-function drawTrees() {
-  for (let i = 0; i < trees.length; i++) {
-    const tree = trees[i];
+// Helper to trace the main winding adventure trail
+function traceAdventurePath() {
+  ctx.beginPath();
+  ctx.moveTo(112, 372);
+  ctx.bezierCurveTo(148, 302, 182, 232, 238, 196);
+  ctx.bezierCurveTo(295, 168, 326, 266, 405, 264);
+  ctx.bezierCurveTo(456, 262, 488, 272, 522, 270);
+  ctx.bezierCurveTo(582, 268, 622, 252, 676, 242);
+}
 
-    // Trunk
-    ctx.fillStyle = "#6b4728";
-    ctx.fillRect(tree.x - 4, tree.y + tree.size * 0.45, 8, 12);
+// Layer 3: Winding dirt path with soft borders and dashed trail line
+function drawPaths() {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-    // Foliage triangle
-    ctx.fillStyle = "#3f6e48";
+  // Dark earthy edge
+  traceAdventurePath();
+  ctx.strokeStyle = "rgba(122, 92, 56, 0.55)";
+  ctx.lineWidth = 28;
+  ctx.stroke();
+
+  // Warm sandstone dirt path
+  traceAdventurePath();
+  ctx.strokeStyle = "#e2cfa0";
+  ctx.lineWidth = 22;
+  ctx.stroke();
+
+  // Subtle dashed explorer route in the middle
+  traceAdventurePath();
+  ctx.strokeStyle = "rgba(138, 102, 54, 0.55)";
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([7, 8]);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// Layer 4: Wooden footbridge crossing the river on the main path
+function drawBridge(cx, cy, width, height) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Shadow on water underneath
+  ctx.fillStyle = "rgba(32, 60, 70, 0.35)";
+  ctx.fillRect(-width / 2, -height / 2 + 5, width, height);
+
+  // Bridge base planks
+  ctx.fillStyle = "#9c6d3f";
+  ctx.strokeStyle = "#5c3d1e";
+  ctx.lineWidth = 2;
+  ctx.fillRect(-width / 2, -height / 2, width, height);
+  ctx.strokeRect(-width / 2, -height / 2, width, height);
+
+  // Individual vertical plank lines
+  ctx.strokeStyle = "#6e4924";
+  ctx.lineWidth = 1.5;
+  for (let x = -width / 2 + 10; x < width / 2; x += 10) {
     ctx.beginPath();
-    ctx.moveTo(tree.x, tree.y - tree.size);
-    ctx.lineTo(tree.x - tree.size * 0.75, tree.y + tree.size * 0.55);
-    ctx.lineTo(tree.x + tree.size * 0.75, tree.y + tree.size * 0.55);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle outline
-    ctx.strokeStyle = "#2b4d32";
-    ctx.lineWidth = 1.5;
+    ctx.moveTo(x, -height / 2);
+    ctx.lineTo(x, height / 2);
     ctx.stroke();
   }
+
+  // Top and bottom wooden railings
+  ctx.fillStyle = "#7a512a";
+  ctx.fillRect(-width / 2 - 2, -height / 2 - 3, width + 4, 5);
+  ctx.fillRect(-width / 2 - 2, height / 2 - 2, width + 4, 5);
+
+  ctx.restore();
 }
 
-// Draw a simple mountain range in the upper-left corner
+// Layer 5: Layered mountains with sunlit faces, shadows, and snow caps
 function drawMountains() {
-  const peaks = [
-    { x: 260, y: 110, width: 70, height: 55 },
-    { x: 315, y: 115, width: 60, height: 48 }
-  ];
+  for (let i = 0; i < mountains.length; i++) {
+    const m = mountains[i];
+    const leftX = m.x - m.width / 2;
+    const rightX = m.x + m.width / 2;
+    const topY = m.y - m.height;
 
-  for (let i = 0; i < peaks.length; i++) {
-    const peak = peaks[i];
-
-    // Mountain body
-    ctx.fillStyle = "#8d8170";
+    // Ground shadow
+    ctx.fillStyle = "rgba(46, 40, 30, 0.18)";
     ctx.beginPath();
-    ctx.moveTo(peak.x, peak.y - peak.height);
-    ctx.lineTo(peak.x - peak.width / 2, peak.y);
-    ctx.lineTo(peak.x + peak.width / 2, peak.y);
+    ctx.ellipse(m.x + 8, m.y + 4, m.width * 0.48, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lit left slope
+    ctx.fillStyle = "#8f8373";
+    ctx.beginPath();
+    ctx.moveTo(m.x, topY);
+    ctx.lineTo(leftX, m.y);
+    ctx.lineTo(m.x, m.y);
     ctx.closePath();
     ctx.fill();
 
-    // Snow cap
-    ctx.fillStyle = "#f2eee6";
+    // Shaded right slope
+    ctx.fillStyle = "#6b6154";
     ctx.beginPath();
-    ctx.moveTo(peak.x, peak.y - peak.height);
-    ctx.lineTo(peak.x - peak.width * 0.16, peak.y - peak.height * 0.65);
-    ctx.lineTo(peak.x + peak.width * 0.16, peak.y - peak.height * 0.65);
+    ctx.moveTo(m.x, topY);
+    ctx.lineTo(m.x, m.y);
+    ctx.lineTo(rightX, m.y);
     ctx.closePath();
+    ctx.fill();
+
+    // Crisp outline
+    ctx.strokeStyle = "#4d453b";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(leftX, m.y);
+    ctx.lineTo(m.x, topY);
+    ctx.lineTo(rightX, m.y);
+    ctx.stroke();
+
+    // Snow cap for the taller peaks
+    if (m.snow) {
+      const capY = topY + m.height * 0.34;
+      const capLeft = m.x - m.width * 0.17;
+      const capRight = m.x + m.width * 0.17;
+
+      ctx.fillStyle = "#f4f1ea";
+      ctx.beginPath();
+      ctx.moveTo(m.x, topY);
+      ctx.lineTo(capLeft, capY);
+      ctx.lineTo(m.x - 5, capY - 5);
+      ctx.lineTo(m.x + 4, capY + 2);
+      ctx.lineTo(capRight, capY - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+// Layer 6: Smooth rocks and boulders with highlights
+function drawRocks() {
+  for (let i = 0; i < rocks.length; i++) {
+    const rock = rocks[i];
+
+    // Shadow
+    ctx.fillStyle = "rgba(40, 36, 28, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(rock.x + 2, rock.y + rock.r * 0.5, rock.r * 1.1, rock.r * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone body
+    ctx.fillStyle = "#8a857a";
+    ctx.strokeStyle = "#59554d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(rock.x, rock.y, rock.r, rock.r * 0.72, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top highlight facet
+    ctx.fillStyle = "#b3aea4";
+    ctx.beginPath();
+    ctx.ellipse(rock.x - rock.r * 0.25, rock.y - rock.r * 0.22, rock.r * 0.45, rock.r * 0.24, -0.2, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-// Draw a small compass rose in the bottom-left corner
-function drawCompass() {
+// Helper for drawing a single layered pine tree
+function drawPineTree(x, y, size) {
+  // Soft shadow on the grass
+  ctx.fillStyle = "rgba(35, 52, 28, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(x + 3, y + size * 0.58, size * 0.6, size * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trunk
+  ctx.fillStyle = "#6b4728";
+  ctx.fillRect(x - 3, y + size * 0.32, 6, size * 0.28);
+
+  // Bottom foliage tier
+  ctx.fillStyle = "#2f5d3a";
+  ctx.beginPath();
+  ctx.moveTo(x, y - size * 0.35);
+  ctx.lineTo(x - size * 0.72, y + size * 0.38);
+  ctx.lineTo(x + size * 0.72, y + size * 0.38);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top foliage tier (slightly brighter)
+  ctx.fillStyle = "#3f784c";
+  ctx.beginPath();
+  ctx.moveTo(x, y - size * 0.95);
+  ctx.lineTo(x - size * 0.56, y - size * 0.02);
+  ctx.lineTo(x + size * 0.56, y - size * 0.02);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle sunlit highlight edge on the left side
+  ctx.strokeStyle = "#5b9a66";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x, y - size * 0.92);
+  ctx.lineTo(x - size * 0.52, y - size * 0.04);
+  ctx.stroke();
+}
+
+// Helper for drawing a round leafy oak tree
+function drawOakTree(x, y, size) {
+  // Ground shadow
+  ctx.fillStyle = "rgba(35, 52, 28, 0.24)";
+  ctx.beginPath();
+  ctx.ellipse(x + 3, y + size * 0.85, size * 0.78, size * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trunk
+  ctx.fillStyle = "#6b4728";
+  ctx.fillRect(x - 3, y + size * 0.15, 6, size * 0.72);
+
+  // Canopy base
+  ctx.fillStyle = "#4d7d43";
+  ctx.strokeStyle = "#33542c";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(x, y, size, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sunlit leaf puff
+  ctx.fillStyle = "#6ca358";
+  ctx.beginPath();
+  ctx.arc(x - size * 0.28, y - size * 0.26, size * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// Layer 7: Draw all pine and oak forests
+function drawForests() {
+  for (let i = 0; i < pineTrees.length; i++) {
+    const t = pineTrees[i];
+    drawPineTree(t.x, t.y, t.size);
+  }
+
+  for (let i = 0; i < oakTrees.length; i++) {
+    const t = oakTrees[i];
+    drawOakTree(t.x, t.y, t.size);
+  }
+}
+
+// Layer 8: Small starting camp tent near the player's starting spot
+function drawStartCamp() {
+  const tx = 86;
+  const ty = 344;
+
+  // Shadow
+  ctx.fillStyle = "rgba(40, 34, 24, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(tx + 3, ty + 14, 18, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tent body
+  ctx.fillStyle = "#e6d3ad";
+  ctx.strokeStyle = "#6c5132";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty - 14);
+  ctx.lineTo(tx - 16, ty + 12);
+  ctx.lineTo(tx + 16, ty + 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tent doorway
+  ctx.fillStyle = "#5c4228";
+  ctx.beginPath();
+  ctx.moveTo(tx, ty - 2);
+  ctx.lineTo(tx - 6, ty + 12);
+  ctx.lineTo(tx + 6, ty + 12);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Layer 9: Subtle inner map border and decorative compass rose
+function drawMapFrameAndCompass() {
+  // Inner parchment frame line
+  ctx.strokeStyle = "rgba(92, 68, 38, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+  // Vignette shading around edges for an illustrated atlas look
+  const vignette = ctx.createRadialGradient(
+    canvas.width / 2, canvas.height / 2, 230,
+    canvas.width / 2, canvas.height / 2, 470
+  );
+  vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+  vignette.addColorStop(1, "rgba(62, 44, 22, 0.28)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Compass rose in bottom-left corner
   const cx = 56;
   const cy = canvas.height - 56;
   const r = 24;
@@ -351,7 +759,7 @@ function drawCompass() {
   ctx.save();
   ctx.translate(cx, cy);
 
-  ctx.fillStyle = "rgba(244, 234, 210, 0.85)";
+  ctx.fillStyle = "rgba(244, 234, 210, 0.9)";
   ctx.strokeStyle = "#6c5132";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -359,10 +767,26 @@ function drawCompass() {
   ctx.fill();
   ctx.stroke();
 
+  // East/West points
+  ctx.fillStyle = "#7a6548";
+  ctx.beginPath();
+  ctx.moveTo(r - 6, 0);
+  ctx.lineTo(0, -4);
+  ctx.lineTo(0, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-r + 6, 0);
+  ctx.lineTo(0, -4);
+  ctx.lineTo(0, 4);
+  ctx.closePath();
+  ctx.fill();
+
   // North pointer
   ctx.fillStyle = "#b94a38";
   ctx.beginPath();
-  ctx.moveTo(0, -r + 5);
+  ctx.moveTo(0, -r + 4);
   ctx.lineTo(-5, 0);
   ctx.lineTo(5, 0);
   ctx.closePath();
@@ -371,22 +795,21 @@ function drawCompass() {
   // South pointer
   ctx.fillStyle = "#4d3d29";
   ctx.beginPath();
-  ctx.moveTo(0, r - 5);
+  ctx.moveTo(0, r - 4);
   ctx.lineTo(-5, 0);
   ctx.lineTo(5, 0);
   ctx.closePath();
   ctx.fill();
 
-  // "N" label
+  // Cardinal labels
   ctx.fillStyle = "#2c2419";
   ctx.font = "bold 10px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("N", 0, -r - 4);
-
   ctx.restore();
 }
 
-// Draw uncollected relics as bright diamond markers
+// Draw uncollected relics as glowing gold diamond markers
 function drawRelics() {
   for (let i = 0; i < relics.length; i++) {
     const relic = relics[i];
@@ -398,13 +821,13 @@ function drawRelics() {
     ctx.translate(relic.x, relic.y);
 
     // Outer glow ring
-    ctx.strokeStyle = "rgba(201, 138, 43, 0.55)";
+    ctx.strokeStyle = "rgba(240, 180, 41, 0.7)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, relic.radius + 5, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Diamond shape
+    // Diamond marker
     ctx.fillStyle = "#f0b429";
     ctx.strokeStyle = "#7a4e0b";
     ctx.lineWidth = 2;
@@ -424,12 +847,12 @@ function drawRelics() {
 // Draw the player explorer token
 function drawPlayer() {
   // Soft shadow underneath the explorer
-  ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
   ctx.beginPath();
-  ctx.ellipse(player.x, player.y + player.radius - 2, player.radius * 0.85, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(player.x, player.y + player.radius - 1, player.radius * 0.9, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Explorer circle
+  // Explorer marker
   ctx.fillStyle = "#b94a38";
   ctx.strokeStyle = "#fffaf0";
   ctx.lineWidth = 3;
@@ -438,7 +861,7 @@ function drawPlayer() {
   ctx.fill();
   ctx.stroke();
 
-  // Small compass dot in the center
+  // Inner dot
   ctx.fillStyle = "#fffaf0";
   ctx.beginPath();
   ctx.arc(player.x, player.y, 4, 0, Math.PI * 2);
@@ -453,7 +876,7 @@ function drawOverlayMessage(title, subtitle) {
   const y = (canvas.height - boxHeight) / 2;
 
   ctx.save();
-  ctx.fillStyle = "rgba(44, 36, 25, 0.84)";
+  ctx.fillStyle = "rgba(44, 36, 25, 0.86)";
   ctx.strokeStyle = "#e0b35c";
   ctx.lineWidth = 3;
   ctx.fillRect(x, y, boxWidth, boxHeight);
@@ -470,14 +893,19 @@ function drawOverlayMessage(title, subtitle) {
   ctx.restore();
 }
 
-// Draw the full adventure scene
+// Draw every layer of the adventure map in order
 function drawScene() {
-  drawBackground();
+  drawTerrain();
+  drawRiverAndLake();
+  drawPaths();
+  drawBridge(405, 264, 58, 28);
   drawMountains();
-  drawTrees();
+  drawRocks();
+  drawForests();
+  drawStartCamp();
   drawRelics();
   drawPlayer();
-  drawCompass();
+  drawMapFrameAndCompass();
 
   if (isComplete) {
     drawOverlayMessage("Map Complete!", "All relics found in " + elapsedSeconds + "s! Press Restart to play again.");
@@ -497,7 +925,7 @@ function gameLoop() {
 }
 
 // ------------------------------------------------------------
-// 7. Event listeners
+// 8. Event listeners
 // ------------------------------------------------------------
 
 startBtn.addEventListener("click", startGame);
@@ -520,7 +948,7 @@ window.addEventListener("keyup", function (event) {
 });
 
 // ------------------------------------------------------------
-// 8. Initial render when the page first opens
+// 9. Initial render when the page first opens
 // ------------------------------------------------------------
 resetGameData();
 drawScene();
