@@ -26,6 +26,7 @@ const restartBtn = document.getElementById("restartBtn");
 const LEVEL_NAME = "Level 1: The Forgotten Meadow";
 const TOTAL_RELICS = 3;
 const REVEAL_RADIUS = 96;     // Generous reveal radius for beginner-friendly exploration
+const AREA_EXPLORE_POINTS = 5; // Points awarded once for each newly explored map cell
 
 // Logical grid used to calculate the explored map percentage
 const CELL_SIZE = 40;
@@ -257,17 +258,19 @@ function resetFog() {
   fogCtx.fillStyle = "rgba(22, 30, 26, 0.90)";
   fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
 
-  // Always reveal the starting area around the explorer
-  revealFog(player.x, player.y, REVEAL_RADIUS);
+  // Always reveal the starting area around the explorer (without awarding points yet)
+  revealFog(player.x, player.y, REVEAL_RADIUS, false);
 }
 
-// Mark every grid cell whose center is inside the player's reveal radius
-function markExploredCells(x, y, radius) {
+// Mark every grid cell whose center is inside the player's reveal radius.
+// Awards points only for cells that have never been visited before.
+function markExploredCells(x, y, radius, awardPoints = true) {
   const effectiveRadius = radius * 0.95;
 
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
       const key = col + "," + row;
+      // Skip cells already explored so the player never earns duplicate points
       if (exploredCells.has(key)) {
         continue;
       }
@@ -278,6 +281,9 @@ function markExploredCells(x, y, radius) {
 
       if (distance <= effectiveRadius) {
         exploredCells.add(key);
+        if (awardPoints) {
+          discoveryPoints += AREA_EXPLORE_POINTS;
+        }
       }
     }
   }
@@ -286,7 +292,7 @@ function markExploredCells(x, y, radius) {
 }
 
 // Permanently erase a soft circular area of fog around (x, y)
-function revealFog(x, y, radius) {
+function revealFog(x, y, radius, awardPoints = true) {
   fogCtx.save();
   fogCtx.globalCompositeOperation = "destination-out";
 
@@ -300,7 +306,7 @@ function revealFog(x, y, radius) {
   fogCtx.fill();
   fogCtx.restore();
 
-  markExploredCells(x, y, radius);
+  markExploredCells(x, y, radius, awardPoints);
 }
 
 // Count how many relics the player has found
