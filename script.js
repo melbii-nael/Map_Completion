@@ -15,16 +15,16 @@ const statusText = document.getElementById("statusText");
 const percentText = document.getElementById("percentText");
 const progressFill = document.getElementById("progressFill");
 const scoreText = document.getElementById("scoreText");
-const timeText = document.getElementById("timeText");
 
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
 
 // ------------------------------------------------------------
-// 2. Game state variables
+// 2. Game state variables (Level 1: The Forgotten Meadow)
 // ------------------------------------------------------------
+const LEVEL_NAME = "Level 1: The Forgotten Meadow";
 const TOTAL_RELICS = 3;
-const REVEAL_RADIUS = 88;     // How far around the player the fog clears
+const REVEAL_RADIUS = 96;     // Generous reveal radius for beginner-friendly exploration
 
 // Logical grid used to calculate the explored map percentage
 const CELL_SIZE = 40;
@@ -41,9 +41,7 @@ fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
 let isRunning = false;        // True while the player is actively playing
-let isComplete = false;       // True after all relics are collected
-let elapsedSeconds = 0;       // Seconds spent in the current run
-let timerId = null;           // Holds the interval timer so we can stop it
+let isComplete = false;       // True after 100% of the map is explored
 let animationFrameId = null;  // Holds requestAnimationFrame so we can stop it
 
 // Track which movement keys are currently held down
@@ -179,7 +177,6 @@ function resetGameData() {
   player.vy = 0;
   player.facing = 1;
   player.walkCycle = 0;
-  elapsedSeconds = 0;
   isComplete = false;
 
   // Place the three relics in scenic spots along the map
@@ -271,7 +268,6 @@ function updateInfoBar() {
   percentText.textContent = explorationPercent + "%";
   progressFill.style.width = explorationPercent + "%";
   scoreText.textContent = collected + " / " + TOTAL_RELICS;
-  timeText.textContent = elapsedSeconds + "s";
 
   if (isComplete) {
     statusText.textContent = "Complete!";
@@ -282,13 +278,8 @@ function updateInfoBar() {
   }
 }
 
-// Stop the background timer and animation loop safely
+// Stop the animation loop safely
 function stopLoops() {
-  if (timerId !== null) {
-    clearInterval(timerId);
-    timerId = null;
-  }
-
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
@@ -313,13 +304,7 @@ function startGame() {
   startBtn.disabled = true;
   updateInfoBar();
 
-  // Increase the timer once every second
-  timerId = setInterval(function () {
-    elapsedSeconds++;
-    timeText.textContent = elapsedSeconds + "s";
-  }, 1000);
-
-  // Kick off the game loop
+  // Kick off the game loop (no timer — explore at your own pace!)
   gameLoop();
 }
 
@@ -840,18 +825,26 @@ function drawForests() {
   }
 }
 
-// Layer 8: Small starting camp tent near the player's starting spot
-function drawStartCamp() {
+// Layer 8: Simple landmarks to make The Forgotten Meadow fun to explore
+function drawLandmarkLabel(text, x, y) {
+  ctx.save();
+  ctx.font = "bold 11px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(44, 36, 25, 0.78)";
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawLandmarks() {
+  // 1. Starting Camp Tent (southwest)
   const tx = 86;
   const ty = 344;
 
-  // Shadow
   ctx.fillStyle = "rgba(40, 34, 24, 0.22)";
   ctx.beginPath();
   ctx.ellipse(tx + 3, ty + 14, 18, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tent body
   ctx.fillStyle = "#e6d3ad";
   ctx.strokeStyle = "#6c5132";
   ctx.lineWidth = 1.8;
@@ -863,7 +856,6 @@ function drawStartCamp() {
   ctx.fill();
   ctx.stroke();
 
-  // Tent doorway
   ctx.fillStyle = "#5c4228";
   ctx.beginPath();
   ctx.moveTo(tx, ty - 2);
@@ -871,6 +863,64 @@ function drawStartCamp() {
   ctx.lineTo(tx + 6, ty + 12);
   ctx.closePath();
   ctx.fill();
+  drawLandmarkLabel("Camp", tx, ty + 27);
+
+  // 2. Old Stone Arch (northwest meadow)
+  const ax = 216;
+  const ay = 178;
+  ctx.fillStyle = "rgba(40, 36, 28, 0.18)";
+  ctx.beginPath();
+  ctx.ellipse(ax, ay + 14, 22, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#7d766b";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(ax, ay + 10, 15, Math.PI, 0);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#a8a196";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(ax, ay + 10, 17, Math.PI, 0);
+  ctx.stroke();
+  drawLandmarkLabel("Stone Arch", ax, ay - 14);
+
+  // 3. Whispering Pond label
+  drawLandmarkLabel("Whispering Pond", 416, 94);
+
+  // 4. Old Bridge label
+  drawLandmarkLabel("Old Bridge", 405, 294);
+
+  // 5. Sunlit Shrine (eastern clearing)
+  const sx = 636;
+  const sy = 248;
+  ctx.fillStyle = "rgba(40, 36, 28, 0.2)";
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 16, 16, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#cfc8ba";
+  ctx.strokeStyle = "#5c564c";
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(sx - 10, sy + 8, 20, 8);
+  ctx.strokeRect(sx - 10, sy + 8, 20, 8);
+
+  ctx.beginPath();
+  ctx.moveTo(sx - 6, sy + 8);
+  ctx.lineTo(sx - 4, sy - 14);
+  ctx.lineTo(sx, sy - 20);
+  ctx.lineTo(sx + 4, sy - 14);
+  ctx.lineTo(sx + 6, sy + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#f0b429";
+  ctx.beginPath();
+  ctx.arc(sx, sy - 6, 3, 0, Math.PI * 2);
+  ctx.fill();
+  drawLandmarkLabel("Sunlit Shrine", sx, sy + 30);
 }
 
 // Layer 9: Subtle inner map border and decorative compass rose
@@ -1119,7 +1169,7 @@ function drawScene() {
   drawMountains();
   drawRocks();
   drawForests();
-  drawStartCamp();
+  drawLandmarks();
   drawRelics();
   // Draw the unexplored fog layer over the map (keeps discovered areas visible)
   ctx.drawImage(fogCanvas, 0, 0);
@@ -1127,9 +1177,9 @@ function drawScene() {
   drawMapFrameAndCompass();
 
   if (isComplete) {
-    drawOverlayMessage("Map Complete! (100%)", "Explored in " + elapsedSeconds + "s! Press Restart to play again.");
+    drawOverlayMessage("Meadow Complete! (100%)", "Take a look around or press Restart to explore again.");
   } else if (!isRunning) {
-    drawOverlayMessage("Ready for Adventure", "Press Start to explore the map.");
+    drawOverlayMessage(LEVEL_NAME, "Press Start to explore freely at your own pace.");
   }
 }
 
