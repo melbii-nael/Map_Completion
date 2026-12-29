@@ -13,9 +13,16 @@
   <main class="game-container">
     <!-- Title area -->
     <header class="game-header">
-      <p class="subtitle">Level 1 · Beginner Exploration</p>
-      <h1 class="game-title">The Forgotten Meadow</h1>
+      <p id="levelSubtitle" class="subtitle">Level 1 · Beginner Exploration</p>
+      <h1 id="levelTitle" class="game-title">The Forgotten Meadow</h1>
     </header>
+
+    <!-- Level selector buttons -->
+    <div class="level-selector" aria-label="Choose a level">
+      <button id="level1Btn" class="level-btn active" type="button">Level 1: Meadow</button>
+      <button id="level2Btn" class="level-btn" type="button">Level 2: Lost Ruins</button>
+      <button id="level3Btn" class="level-btn" type="button">Level 3: Highlands</button>
+    </div>
 
     <!-- Small information bar showing current game status and stats -->
     <section class="info-bar" aria-label="Game information">
