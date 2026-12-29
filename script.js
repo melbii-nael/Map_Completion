@@ -90,6 +90,9 @@ let relics = [];
 let landmarks = [];
 let hazards = [];             // Moving blockers (empty in Level 1)
 let hitCooldown = 0;          // Brief grace period after bumping a hazard
+let particles = [];           // Sparkle particles for discoveries & exploration
+let floatingTexts = [];       // Floating "+pts" popups
+let animTime = 0;             // Smooth global animation clock
 
 // ------------------------------------------------------------
 // 3. Level definitions (3 distinct maps with escalating challenge)
@@ -440,6 +443,9 @@ function resetGameData() {
   discoveryPoints = 0;
   discoveryMessage = "";
   discoveryTimer = 0;
+  particles = [];
+  floatingTexts = [];
+  animTime = 0;
 
   landmarks = level.landmarks.map(function (l) {
     return {
@@ -515,6 +521,7 @@ function markExploredCells(x, y, radius, awardPoints = true) {
         exploredCells.add(key);
         if (awardPoints) {
           discoveryPoints += AREA_EXPLORE_POINTS;
+          spawnParticles(cellCenterX, cellCenterY, "#f5d782", 4);
         }
       }
     }
@@ -696,6 +703,9 @@ function updateGame() {
     return;
   }
 
+  animTime += 0.05;
+  updateEffects();
+
   const level = getLevel();
   let inputX = 0;
   let inputY = 0;
@@ -759,6 +769,8 @@ function updateGame() {
     if (Math.hypot(player.x - relic.x, player.y - relic.y) < player.size + relic.radius) {
       relic.collected = true;
       discoveryPoints += 25;
+      spawnParticles(relic.x, relic.y, "#f0b429", 14);
+      spawnFloatingText(relic.x, relic.y - 12, "+25", "#ffe082");
       showDiscoveryMessage("Relic Found! (+25 pts)");
       updateInfoBar();
     }
@@ -772,6 +784,8 @@ function updateGame() {
     if (Math.hypot(player.x - landmark.x, player.y - landmark.y) <= landmark.radius + player.size * 0.5) {
       landmark.discovered = true;
       discoveryPoints += landmark.points;
+      spawnParticles(landmark.x, landmark.y, "#fff0a6", 18);
+      spawnFloatingText(landmark.x, landmark.y - 18, "+" + landmark.points, "#ffd166");
       showDiscoveryMessage("Discovered: " + landmark.name + " (+" + landmark.points + " pts)");
       updateInfoBar();
     }
@@ -1392,17 +1406,98 @@ function drawHazards() {
   }
 }
 
+// ------------------------------------------------------------
+// 7b. Smooth visual effects (sparkles & floating score popups)
+// ------------------------------------------------------------
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const speed = 1.0 + Math.random() * 2.2;
+    particles.push({
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      size: 2.2 + Math.random() * 2.2,
+      color: color
+    });
+  }
+}
+
+function spawnFloatingText(x, y, text, color) {
+  floatingTexts.push({
+    x: x,
+    y: y,
+    text: text,
+    color: color,
+    life: 1
+  });
+}
+
+function updateEffects() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.94;
+    p.vy *= 0.94;
+    p.life -= 0.032;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const f = floatingTexts[i];
+    f.y -= 0.7;
+    f.life -= 0.022;
+    if (f.life <= 0) {
+      floatingTexts.splice(i, 1);
+    }
+  }
+}
+
+function drawEffects() {
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (let i = 0; i < floatingTexts.length; i++) {
+    const f = floatingTexts[i];
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, f.life);
+    ctx.font = "bold 14px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(35, 26, 16, 0.85)";
+    ctx.lineWidth = 3;
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.restore();
+  }
+}
+
 function drawRelics() {
+  const pulse = Math.sin(animTime * 2) * 2.5;
   for (let i = 0; i < relics.length; i++) {
     const relic = relics[i];
     if (relic.collected) continue;
 
     ctx.save();
     ctx.translate(relic.x, relic.y);
-    ctx.strokeStyle = "rgba(240, 180, 41, 0.7)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(240, 180, 41, 0.75)";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(0, 0, relic.radius + 5, 0, Math.PI * 2);
+    ctx.arc(0, 0, relic.radius + 5 + pulse, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = "#f0b429";
@@ -1510,7 +1605,17 @@ function drawPlayer() {
 }
 
 function drawMapFrameAndCompass() {
-  ctx.strokeStyle = "rgba(92, 68, 38, 0.45)";
+  // Soft atmospheric vignette framing the illustrated map
+  const vignette = ctx.createRadialGradient(
+    canvas.width / 2, canvas.height / 2, 240,
+    canvas.width / 2, canvas.height / 2, 480
+  );
+  vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+  vignette.addColorStop(1, "rgba(24, 18, 12, 0.30)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "rgba(224, 179, 92, 0.55)";
   ctx.lineWidth = 2;
   ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
 
@@ -1589,6 +1694,7 @@ function drawScene() {
   drawRelics();
   drawHazards();
   ctx.drawImage(fogCanvas, 0, 0);
+  drawEffects();
   drawPlayer();
   drawMapFrameAndCompass();
   drawDiscoveryMessage();

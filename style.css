@@ -26,7 +26,7 @@
   padding: 0;
 }
 
-/* Center the game card on a forest-themed background */
+/* Center the game card on a rich, atmospheric forest background */
 body {
   min-height: 100vh;
   display: flex;
@@ -35,7 +35,7 @@ body {
   padding: 20px;
   font-family: Georgia, "Times New Roman", serif;
   color: var(--ink-dark);
-  background: radial-gradient(circle at top, var(--bg-forest-mid), var(--bg-forest-dark));
+  background: radial-gradient(circle at top, #35523d 0%, var(--bg-forest-mid) 40%, #142119 100%);
 }
 
 /* Main parchment card holding the title, info area, canvas, and buttons */
@@ -43,10 +43,10 @@ body {
   width: 100%;
   max-width: 860px;
   padding: 24px;
-  background-color: var(--panel-parchment);
+  background: linear-gradient(180deg, #faf2de 0%, var(--panel-parchment) 100%);
   border: 4px solid var(--border-brown);
-  border-radius: 14px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  border-radius: 16px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(224, 179, 92, 0.45);
   text-align: center;
 }
 
@@ -158,8 +158,9 @@ body {
 .progress-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent-moss), var(--accent-gold));
-  transition: width 0.15s ease;
+  background: linear-gradient(90deg, var(--accent-moss), #5ea86b, var(--accent-gold));
+  box-shadow: 0 0 8px rgba(201, 138, 43, 0.45);
+  transition: width 0.2s ease;
 }
 
 /* Wrapper gives the canvas a map-frame border */
