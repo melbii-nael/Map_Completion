@@ -1841,6 +1841,26 @@ window.addEventListener("blur", function () {
   }
 });
 
+// Mobile / touch directional pad controls
+const touchButtons = document.querySelectorAll(".touch-btn");
+for (let i = 0; i < touchButtons.length; i++) {
+  const btn = touchButtons[i];
+  const key = btn.dataset.key;
+
+  const pressKey = function (event) {
+    event.preventDefault();
+    keysPressed[key] = true;
+  };
+  const releaseKey = function () {
+    keysPressed[key] = false;
+  };
+
+  btn.addEventListener("pointerdown", pressKey);
+  btn.addEventListener("pointerup", releaseKey);
+  btn.addEventListener("pointerleave", releaseKey);
+  btn.addEventListener("pointercancel", releaseKey);
+}
+
 // ------------------------------------------------------------
 // 9. Initial render (start on Level 1)
 // ------------------------------------------------------------
