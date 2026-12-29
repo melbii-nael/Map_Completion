@@ -24,6 +24,10 @@
         <span id="statusText" class="info-value">Ready</span>
       </div>
       <div class="info-item">
+        <span class="info-label">Explored</span>
+        <span id="percentText" class="info-value">0%</span>
+      </div>
+      <div class="info-item">
         <span class="info-label">Relics</span>
         <span id="scoreText" class="info-value">0 / 3</span>
       </div>
@@ -32,6 +36,11 @@
         <span id="timeText" class="info-value">0s</span>
       </div>
     </section>
+
+    <!-- Visual progress bar showing map completion percentage -->
+    <div class="progress-track" aria-label="Map completion progress">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
 
     <!-- Game canvas where the adventure map and explorer are drawn -->
     <div class="canvas-wrapper">

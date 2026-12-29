@@ -106,6 +106,25 @@ body {
   margin-top: 2px;
 }
 
+/* Thin progress bar showing how much of the map has been explored */
+.progress-track {
+  width: 100%;
+  max-width: 800px;
+  height: 10px;
+  margin: -8px auto 14px;
+  background-color: #dfd0ad;
+  border: 2px solid var(--panel-edge);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-moss), var(--accent-gold));
+  transition: width 0.15s ease;
+}
+
 /* Wrapper gives the canvas a map-frame border */
 .canvas-wrapper {
   display: inline-block;

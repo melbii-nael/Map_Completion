@@ -12,6 +12,8 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const statusText = document.getElementById("statusText");
+const percentText = document.getElementById("percentText");
+const progressFill = document.getElementById("progressFill");
 const scoreText = document.getElementById("scoreText");
 const timeText = document.getElementById("timeText");
 
@@ -23,6 +25,14 @@ const restartBtn = document.getElementById("restartBtn");
 // ------------------------------------------------------------
 const TOTAL_RELICS = 3;
 const REVEAL_RADIUS = 88;     // How far around the player the fog clears
+
+// Logical grid used to calculate the explored map percentage
+const CELL_SIZE = 40;
+const GRID_COLS = canvas.width / CELL_SIZE;
+const GRID_ROWS = canvas.height / CELL_SIZE;
+const TOTAL_CELLS = GRID_COLS * GRID_ROWS;
+const exploredCells = new Set();
+let explorationPercent = 0;
 
 // Offscreen canvas that stores the dark fog-of-war permanently
 const fogCanvas = document.createElement("canvas");
@@ -190,6 +200,9 @@ function resetGameData() {
 
 // Fill the offscreen fog canvas with dark unexplored mist and reveal the camp
 function resetFog() {
+  exploredCells.clear();
+  explorationPercent = 0;
+
   fogCtx.globalCompositeOperation = "source-over";
   fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
   fogCtx.fillStyle = "rgba(22, 30, 26, 0.90)";
@@ -197,6 +210,30 @@ function resetFog() {
 
   // Always reveal the starting area around the explorer
   revealFog(player.x, player.y, REVEAL_RADIUS);
+}
+
+// Mark every grid cell whose center is inside the player's reveal radius
+function markExploredCells(x, y, radius) {
+  const effectiveRadius = radius * 0.95;
+
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const key = col + "," + row;
+      if (exploredCells.has(key)) {
+        continue;
+      }
+
+      const cellCenterX = col * CELL_SIZE + CELL_SIZE / 2;
+      const cellCenterY = row * CELL_SIZE + CELL_SIZE / 2;
+      const distance = Math.hypot(x - cellCenterX, y - cellCenterY);
+
+      if (distance <= effectiveRadius) {
+        exploredCells.add(key);
+      }
+    }
+  }
+
+  explorationPercent = Math.round((exploredCells.size / TOTAL_CELLS) * 100);
 }
 
 // Permanently erase a soft circular area of fog around (x, y)
@@ -213,6 +250,8 @@ function revealFog(x, y, radius) {
   fogCtx.arc(x, y, radius, 0, Math.PI * 2);
   fogCtx.fill();
   fogCtx.restore();
+
+  markExploredCells(x, y, radius);
 }
 
 // Count how many relics the player has found
@@ -229,6 +268,8 @@ function countCollectedRelics() {
 // Update the small information bar in the HTML page
 function updateInfoBar() {
   const collected = countCollectedRelics();
+  percentText.textContent = explorationPercent + "%";
+  progressFill.style.width = explorationPercent + "%";
   scoreText.textContent = collected + " / " + TOTAL_RELICS;
   timeText.textContent = elapsedSeconds + "s";
 
@@ -381,6 +422,7 @@ function updateGame() {
 
   // Permanently reveal the fog around the explorer's current position
   revealFog(player.x, player.y, REVEAL_RADIUS);
+  updateInfoBar();
 
   // Check if the explorer reached any uncollected relic
   for (let i = 0; i < relics.length; i++) {
@@ -399,8 +441,10 @@ function updateGame() {
     }
   }
 
-  // Check if all relics have been discovered
-  if (countCollectedRelics() === TOTAL_RELICS) {
+  // Finish the game when 100% of the map has been explored
+  if (explorationPercent >= 100) {
+    explorationPercent = 100;
+    fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
     isRunning = false;
     isComplete = true;
     startBtn.disabled = false;
@@ -1083,7 +1127,7 @@ function drawScene() {
   drawMapFrameAndCompass();
 
   if (isComplete) {
-    drawOverlayMessage("Map Complete!", "All relics found in " + elapsedSeconds + "s! Press Restart to play again.");
+    drawOverlayMessage("Map Complete! (100%)", "Explored in " + elapsedSeconds + "s! Press Restart to play again.");
   } else if (!isRunning) {
     drawOverlayMessage("Ready for Adventure", "Press Start to explore the map.");
   }
