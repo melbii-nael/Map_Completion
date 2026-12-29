@@ -32,12 +32,14 @@ let animationFrameId = null;  // Holds requestAnimationFrame so we can stop it
 // Track which movement keys are currently held down
 const keysPressed = {};
 
-// Player explorer starting properties (at the southwest camp)
+// Player explorer properties: position, size, movement speed, and direction
 const player = {
-  x: 112,
-  y: 372,
-  radius: 13,
-  speed: 3.2
+  x: 112,           // Starting horizontal position
+  y: 372,           // Starting vertical position
+  size: 16,         // Character base size (used for drawing and collision)
+  speed: 3.4,       // Movement speed in pixels per frame
+  facing: 1,        // 1 = facing right, -1 = facing left
+  walkCycle: 0      // Small counter used to animate stepping feet
 };
 
 // Collectible relics placed along the adventure route
@@ -152,6 +154,8 @@ const grassTufts = [
 function resetGameData() {
   player.x = 112;
   player.y = 372;
+  player.facing = 1;
+  player.walkCycle = 0;
   elapsedSeconds = 0;
   isComplete = false;
 
@@ -279,11 +283,24 @@ function updateGame() {
     moveY *= diagonalScale;
   }
 
+  // Update which way the character is facing and animate footsteps
+  if (moveX < 0) {
+    player.facing = -1;
+  } else if (moveX > 0) {
+    player.facing = 1;
+  }
+
+  if (moveX !== 0 || moveY !== 0) {
+    player.walkCycle += 0.25;
+  } else {
+    player.walkCycle = 0;
+  }
+
   player.x += moveX * player.speed;
   player.y += moveY * player.speed;
 
   // Keep the explorer inside the visible borders of the map
-  const margin = player.radius + 12;
+  const margin = player.size + 12;
   player.x = Math.max(margin, Math.min(canvas.width - margin, player.x));
   player.y = Math.max(margin, Math.min(canvas.height - margin, player.y));
 
@@ -298,7 +315,7 @@ function updateGame() {
     const dy = player.y - relic.y;
     const distance = Math.hypot(dx, dy);
 
-    if (distance < player.radius + relic.radius) {
+    if (distance < player.size + relic.radius) {
       relic.collected = true;
       updateInfoBar();
     }
@@ -844,28 +861,106 @@ function drawRelics() {
   }
 }
 
-// Draw the player explorer token
+// Draw the custom explorer character so it stands out clearly on the map
 function drawPlayer() {
-  // Soft shadow underneath the explorer
-  ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-  ctx.beginPath();
-  ctx.ellipse(player.x, player.y + player.radius - 1, player.radius * 0.9, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const s = player.size;
+  const bob = player.walkCycle > 0 ? Math.abs(Math.sin(player.walkCycle)) * 2.5 : 0;
+  const footSwing = player.walkCycle > 0 ? Math.sin(player.walkCycle) * 4 : 0;
 
-  // Explorer marker
-  ctx.fillStyle = "#b94a38";
-  ctx.strokeStyle = "#fffaf0";
-  ctx.lineWidth = 3;
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Subtle high-contrast ring under the player so they are always easy to spot
+  ctx.fillStyle = "rgba(255, 250, 235, 0.38)";
+  ctx.strokeStyle = "rgba(255, 250, 235, 0.85)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.ellipse(0, s * 0.72, s * 0.95, s * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Inner dot
-  ctx.fillStyle = "#fffaf0";
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
   ctx.beginPath();
-  ctx.arc(player.x, player.y, 4, 0, Math.PI * 2);
+  ctx.ellipse(0, s * 0.72, s * 0.65, s * 0.26, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Flip horizontally to face the direction the player is walking
+  ctx.scale(player.facing, 1);
+  ctx.translate(0, -bob);
+
+  // Boots / legs
+  ctx.fillStyle = "#3f2b1d";
+  ctx.beginPath();
+  ctx.ellipse(-4 - footSwing * 0.5, s * 0.62, 4, 3.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(4 + footSwing * 0.5, s * 0.62, 4, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Explorer backpack behind the body
+  ctx.fillStyle = "#8c5a2b";
+  ctx.strokeStyle = "#3e2612";
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(-s * 0.68, -s * 0.12, s * 0.42, s * 0.62);
+  ctx.strokeRect(-s * 0.68, -s * 0.12, s * 0.42, s * 0.62);
+
+  // Tunic / adventure cloak (bright crimson for strong contrast on green/blue)
+  ctx.fillStyle = "#c0392b";
+  ctx.strokeStyle = "#4a1712";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.42, s * 0.52);
+  ctx.lineTo(-s * 0.34, -s * 0.18);
+  ctx.lineTo(s * 0.34, -s * 0.18);
+  ctx.lineTo(s * 0.46, s * 0.52);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gold belt across the tunic
+  ctx.fillStyle = "#f0b429";
+  ctx.fillRect(-s * 0.39, s * 0.18, s * 0.8, 3.5);
+
+  // Head
+  ctx.fillStyle = "#f3cfa4";
+  ctx.strokeStyle = "#5c3d24";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.42, s * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Simple eye showing forward direction
+  ctx.fillStyle = "#2c2419";
+  ctx.beginPath();
+  ctx.arc(s * 0.16, -s * 0.42, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Explorer hat brim
+  ctx.fillStyle = "#6b4423";
+  ctx.strokeStyle = "#3a2210";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(0, -s * 0.68, s * 0.62, s * 0.16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Explorer hat crown
+  ctx.fillStyle = "#7c5029";
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.72, s * 0.34, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gold hat band
+  ctx.strokeStyle = "#f0b429";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.32, -s * 0.72);
+  ctx.lineTo(s * 0.32, -s * 0.72);
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 // Draw a friendly banner message before starting or after finishing
