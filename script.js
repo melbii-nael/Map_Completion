@@ -35,6 +35,7 @@ const startBtn = document.getElementById("startBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 const resumeBtn = document.getElementById("resumeBtn");
 const restartBtn = document.getElementById("restartBtn");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
 
 // ------------------------------------------------------------
 // 2. Game constants and state variables
@@ -403,6 +404,7 @@ function loadLevel(index) {
   startBtn.disabled = false;
   pauseBtn.disabled = true;
   resumeBtn.disabled = true;
+  nextLevelBtn.hidden = true;
 
   const level = getLevel();
   levelSubtitle.textContent = level.subtitle;
@@ -679,6 +681,7 @@ function restartGame() {
   startBtn.disabled = false;
   pauseBtn.disabled = true;
   resumeBtn.disabled = true;
+  nextLevelBtn.hidden = true;
 
   resetGameData();
   drawScene();
@@ -823,8 +826,12 @@ function updateGame() {
     explorationPercent = 100;
     fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
     isRunning = false;
+    isPaused = false;
     isComplete = true;
     startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    resumeBtn.disabled = true;
+    nextLevelBtn.hidden = currentLevelIndex >= LEVELS.length - 1;
     stopLoops();
     updateInfoBar();
   }
@@ -1587,10 +1594,18 @@ function drawScene() {
   drawDiscoveryMessage();
 
   if (isComplete) {
-    const nextHint = currentLevelIndex < LEVELS.length - 1
-      ? "Final Score: " + discoveryPoints + " · Choose the next level above!"
-      : "All levels complete! Final Score: " + discoveryPoints;
-    drawOverlayMessage(level.title + " Complete!", nextHint);
+    if (currentLevelIndex < LEVELS.length - 1) {
+      const nextNum = currentLevelIndex + 2;
+      drawOverlayMessage(
+        "Level " + (currentLevelIndex + 1) + " Complete! (100%)",
+        "Score: " + discoveryPoints + " · Click Next Level for Level " + nextNum + "!"
+      );
+    } else {
+      drawOverlayMessage(
+        "Final Victory! All Levels Complete",
+        "Amazing Explorer! Final Score: " + discoveryPoints + " · Press Restart to replay."
+      );
+    }
   } else if (isLost) {
     drawOverlayMessage(
       "Time's Up! You Lost",
@@ -1620,6 +1635,11 @@ startBtn.addEventListener("click", startGame);
 pauseBtn.addEventListener("click", pauseGame);
 resumeBtn.addEventListener("click", resumeGame);
 restartBtn.addEventListener("click", restartGame);
+nextLevelBtn.addEventListener("click", function () {
+  if (currentLevelIndex < LEVELS.length - 1) {
+    loadLevel(currentLevelIndex + 1);
+  }
+});
 
 for (let i = 0; i < levelBtns.length; i++) {
   levelBtns[i].addEventListener("click", function () {

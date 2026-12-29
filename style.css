@@ -241,6 +241,19 @@ body {
   background-color: var(--accent-moss-hover);
 }
 
+/* Next Level button stands out after winning a level */
+.btn-next {
+  background-color: #2f7d5b;
+}
+
+.btn-next:hover:not(:disabled) {
+  background-color: #246348;
+}
+
+.btn[hidden] {
+  display: none;
+}
+
 /* Helper text at the bottom */
 .instructions {
   margin-top: 14px;
